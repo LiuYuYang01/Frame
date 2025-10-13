@@ -12,6 +12,31 @@
   ::file-selector-button {
     border-color: var(--color-gray-200, currentColor);
   }
+  
+  /* 虚拟滚动性能优化 */
+  .virtual-scroll-container {
+    contain: layout style paint;
+    will-change: scroll-position;
+  }
+  
+  .photo-item {
+    contain: layout style paint;
+    will-change: transform, opacity;
+  }
+  
+  .photo-item img {
+    will-change: opacity;
+    transform: translateZ(0); /* 启用硬件加速 */
+  }
+  
+  /* 悬停动画优化 */
+  .photo-item {
+    transition: box-shadow 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+  
+  .photo-item:hover {
+    transform: translateZ(0) scale(1.05);
+  }
 }
 
 @theme {

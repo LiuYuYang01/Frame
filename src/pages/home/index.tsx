@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useCallback } from 'react';
+import { useState, useRef, useMemo, useCallback, memo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
 interface Photo {
@@ -11,12 +11,6 @@ interface Photo {
   size: string;
   date: string;
   tags: string[];
-  camera?: {
-    focal?: string;
-    aperture?: string;
-    shutter?: string;
-    iso?: string;
-  };
 }
 
 // 生成50张图片数据（使用国内图床）
@@ -31,7 +25,6 @@ const photoList: Photo[] = [
     size: '8.4MB',
     date: '2024-03-15',
     tags: ['湖州', '龙之梦太湖古镇', '俄罗斯冰秀'],
-    camera: { focal: '239mm', aperture: 'f/5', shutter: '1/2500s', iso: 'ISO 2000' },
   },
   {
     id: 2,
@@ -43,7 +36,6 @@ const photoList: Photo[] = [
     size: '6.2MB',
     date: '2024-03-16',
     tags: ['上海', '外滩', '夜景'],
-    camera: { focal: '85mm', aperture: 'f/1.8', shutter: '1/125s', iso: 'ISO 800' },
   },
   {
     id: 3,
@@ -55,7 +47,6 @@ const photoList: Photo[] = [
     size: '25.1MB',
     date: '2024-03-17',
     tags: ['杭州', '西湖', '春景'],
-    camera: { focal: '50mm', aperture: 'f/2.8', shutter: '1/500s', iso: 'ISO 400' },
   },
   {
     id: 4,
@@ -67,7 +58,6 @@ const photoList: Photo[] = [
     size: '7.8MB',
     date: '2024-03-18',
     tags: ['北京', '故宫', '古建筑'],
-    camera: { focal: '24mm', aperture: 'f/8', shutter: '1/250s', iso: 'ISO 200' },
   },
   {
     id: 5,
@@ -79,7 +69,6 @@ const photoList: Photo[] = [
     size: '9.3MB',
     date: '2024-03-19',
     tags: ['成都', '宽窄巷子', '美食'],
-    camera: { focal: '35mm', aperture: 'f/1.4', shutter: '1/60s', iso: 'ISO 1600' },
   },
   {
     id: 6,
@@ -91,7 +80,6 @@ const photoList: Photo[] = [
     size: '10.5MB',
     date: '2024-03-20',
     tags: ['西安', '大雁塔', '夜景'],
-    camera: { focal: '70mm', aperture: 'f/4', shutter: '1/100s', iso: 'ISO 1000' },
   },
   {
     id: 7,
@@ -103,7 +91,6 @@ const photoList: Photo[] = [
     size: '28.7MB',
     date: '2024-03-21',
     tags: ['苏州', '园林', '古典'],
-    camera: { focal: '18mm', aperture: 'f/11', shutter: '1/200s', iso: 'ISO 100' },
   },
   {
     id: 8,
@@ -115,7 +102,6 @@ const photoList: Photo[] = [
     size: '5.6MB',
     date: '2024-03-22',
     tags: ['南京', '秦淮河', '灯会'],
-    camera: { focal: '28mm', aperture: 'f/2', shutter: '1/30s', iso: 'ISO 3200' },
   },
   {
     id: 9,
@@ -127,7 +113,6 @@ const photoList: Photo[] = [
     size: '7.2MB',
     date: '2024-03-23',
     tags: ['重庆', '洪崖洞', '夜色'],
-    camera: { focal: '16mm', aperture: 'f/5.6', shutter: '1/15s', iso: 'ISO 2500' },
   },
   {
     id: 10,
@@ -139,7 +124,6 @@ const photoList: Photo[] = [
     size: '8.9MB',
     date: '2024-03-24',
     tags: ['广州', '小蛮腰', '城市'],
-    camera: { focal: '200mm', aperture: 'f/6.3', shutter: '1/320s', iso: 'ISO 640' },
   },
   {
     id: 11,
@@ -151,7 +135,6 @@ const photoList: Photo[] = [
     size: '6.8MB',
     date: '2024-03-25',
     tags: ['深圳', '海边', '日落'],
-    camera: { focal: '105mm', aperture: 'f/4', shutter: '1/800s', iso: 'ISO 200' },
   },
   {
     id: 12,
@@ -163,7 +146,6 @@ const photoList: Photo[] = [
     size: '32.4MB',
     date: '2024-03-26',
     tags: ['厦门', '鼓浪屿', '建筑'],
-    camera: { focal: '35mm', aperture: 'f/8', shutter: '1/250s', iso: 'ISO 100' },
   },
   {
     id: 13,
@@ -175,7 +157,6 @@ const photoList: Photo[] = [
     size: '7.5MB',
     date: '2024-03-27',
     tags: ['青岛', '栈桥', '海景'],
-    camera: { focal: '24mm', aperture: 'f/11', shutter: '1/500s', iso: 'ISO 200' },
   },
   {
     id: 14,
@@ -187,7 +168,6 @@ const photoList: Photo[] = [
     size: '6.1MB',
     date: '2024-03-28',
     tags: ['大连', '星海广场', '城市'],
-    camera: { focal: '50mm', aperture: 'f/2.8', shutter: '1/160s', iso: 'ISO 400' },
   },
   {
     id: 15,
@@ -199,7 +179,6 @@ const photoList: Photo[] = [
     size: '9.2MB',
     date: '2024-03-29',
     tags: ['哈尔滨', '冰雪大世界', '冰雕'],
-    camera: { focal: '85mm', aperture: 'f/1.8', shutter: '1/60s', iso: 'ISO 1600' },
   },
   {
     id: 16,
@@ -211,7 +190,6 @@ const photoList: Photo[] = [
     size: '7.7MB',
     date: '2024-03-30',
     tags: ['长沙', '橘子洲', '烟花'],
-    camera: { focal: '135mm', aperture: 'f/5.6', shutter: '1/4s', iso: 'ISO 800' },
   },
   {
     id: 17,
@@ -223,7 +201,6 @@ const photoList: Photo[] = [
     size: '29.8MB',
     date: '2024-04-01',
     tags: ['武汉', '黄鹤楼', '古迹'],
-    camera: { focal: '24mm', aperture: 'f/8', shutter: '1/320s', iso: 'ISO 200' },
   },
   {
     id: 18,
@@ -235,7 +212,6 @@ const photoList: Photo[] = [
     size: '6.5MB',
     date: '2024-04-02',
     tags: ['郑州', '二七塔', '地标'],
-    camera: { focal: '70mm', aperture: 'f/4', shutter: '1/250s', iso: 'ISO 320' },
   },
   {
     id: 19,
@@ -247,7 +223,6 @@ const photoList: Photo[] = [
     size: '10.1MB',
     date: '2024-04-03',
     tags: ['济南', '大明湖', '荷花'],
-    camera: { focal: '100mm', aperture: 'f/2.8', shutter: '1/500s', iso: 'ISO 160' },
   },
   {
     id: 20,
@@ -259,7 +234,6 @@ const photoList: Photo[] = [
     size: '8.3MB',
     date: '2024-04-04',
     tags: ['石家庄', '赵州桥', '历史'],
-    camera: { focal: '28mm', aperture: 'f/11', shutter: '1/200s', iso: 'ISO 100' },
   },
   {
     id: 21,
@@ -271,7 +245,6 @@ const photoList: Photo[] = [
     size: '7.9MB',
     date: '2024-04-05',
     tags: ['天津', '意式风情街', '建筑'],
-    camera: { focal: '35mm', aperture: 'f/5.6', shutter: '1/320s', iso: 'ISO 200' },
   },
   {
     id: 22,
@@ -283,7 +256,6 @@ const photoList: Photo[] = [
     size: '31.2MB',
     date: '2024-04-06',
     tags: ['南昌', '滕王阁', '日落'],
-    camera: { focal: '16mm', aperture: 'f/8', shutter: '1/125s', iso: 'ISO 400' },
   },
   {
     id: 23,
@@ -295,7 +267,6 @@ const photoList: Photo[] = [
     size: '9.6MB',
     date: '2024-04-07',
     tags: ['福州', '三坊七巷', '古街'],
-    camera: { focal: '50mm', aperture: 'f/2', shutter: '1/80s', iso: 'ISO 1000' },
   },
   {
     id: 24,
@@ -307,7 +278,6 @@ const photoList: Photo[] = [
     size: '7.1MB',
     date: '2024-04-08',
     tags: ['合肥', '逍遥津', '公园'],
-    camera: { focal: '85mm', aperture: 'f/4', shutter: '1/320s', iso: 'ISO 200' },
   },
   {
     id: 25,
@@ -319,7 +289,6 @@ const photoList: Photo[] = [
     size: '8.8MB',
     date: '2024-04-09',
     tags: ['南宁', '青秀山', '自然'],
-    camera: { focal: '200mm', aperture: 'f/5.6', shutter: '1/640s', iso: 'ISO 320' },
   },
   {
     id: 26,
@@ -331,7 +300,6 @@ const photoList: Photo[] = [
     size: '6.4MB',
     date: '2024-04-10',
     tags: ['昆明', '滇池', '海鸥'],
-    camera: { focal: '300mm', aperture: 'f/6.3', shutter: '1/1000s', iso: 'ISO 400' },
   },
   {
     id: 27,
@@ -343,7 +311,6 @@ const photoList: Photo[] = [
     size: '27.5MB',
     date: '2024-04-11',
     tags: ['贵阳', '黔灵山', '猕猴'],
-    camera: { focal: '70mm', aperture: 'f/2.8', shutter: '1/250s', iso: 'ISO 640' },
   },
   {
     id: 28,
@@ -355,7 +322,6 @@ const photoList: Photo[] = [
     size: '9.5MB',
     date: '2024-04-12',
     tags: ['拉萨', '布达拉宫', '信仰'],
-    camera: { focal: '24mm', aperture: 'f/11', shutter: '1/250s', iso: 'ISO 100' },
   },
   {
     id: 29,
@@ -367,7 +333,6 @@ const photoList: Photo[] = [
     size: '7.3MB',
     date: '2024-04-13',
     tags: ['兰州', '黄河', '夜景'],
-    camera: { focal: '35mm', aperture: 'f/1.4', shutter: '1/40s', iso: 'ISO 2000' },
   },
   {
     id: 30,
@@ -379,7 +344,6 @@ const photoList: Photo[] = [
     size: '8.1MB',
     date: '2024-04-14',
     tags: ['西宁', '塔尔寺', '宗教'],
-    camera: { focal: '50mm', aperture: 'f/8', shutter: '1/160s', iso: 'ISO 200' },
   },
   {
     id: 31,
@@ -391,7 +355,6 @@ const photoList: Photo[] = [
     size: '10.2MB',
     date: '2024-04-15',
     tags: ['银川', '沙湖', '湿地'],
-    camera: { focal: '100mm', aperture: 'f/5.6', shutter: '1/500s', iso: 'ISO 250' },
   },
   {
     id: 32,
@@ -403,7 +366,6 @@ const photoList: Photo[] = [
     size: '30.1MB',
     date: '2024-04-16',
     tags: ['呼和浩特', '大召寺', '古建'],
-    camera: { focal: '28mm', aperture: 'f/8', shutter: '1/200s', iso: 'ISO 100' },
   },
   {
     id: 33,
@@ -415,7 +377,6 @@ const photoList: Photo[] = [
     size: '8.7MB',
     date: '2024-04-17',
     tags: ['乌鲁木齐', '天山', '雪景'],
-    camera: { focal: '16mm', aperture: 'f/11', shutter: '1/320s', iso: 'ISO 200' },
   },
   {
     id: 34,
@@ -427,7 +388,6 @@ const photoList: Photo[] = [
     size: '7.6MB',
     date: '2024-04-18',
     tags: ['海口', '骑楼老街', '南洋'],
-    camera: { focal: '35mm', aperture: 'f/4', shutter: '1/125s', iso: 'ISO 400' },
   },
   {
     id: 35,
@@ -439,7 +399,6 @@ const photoList: Photo[] = [
     size: '9.8MB',
     date: '2024-04-19',
     tags: ['三亚', '亚龙湾', '海滩'],
-    camera: { focal: '24mm', aperture: 'f/16', shutter: '1/250s', iso: 'ISO 100' },
   },
   {
     id: 36,
@@ -451,7 +410,6 @@ const photoList: Photo[] = [
     size: '6.9MB',
     date: '2024-04-20',
     tags: ['桂林', '漓江', '山水'],
-    camera: { focal: '70mm', aperture: 'f/5.6', shutter: '1/400s', iso: 'ISO 200' },
   },
   {
     id: 37,
@@ -463,7 +421,6 @@ const photoList: Photo[] = [
     size: '28.3MB',
     date: '2024-04-21',
     tags: ['丽江', '古城', '纳西'],
-    camera: { focal: '50mm', aperture: 'f/2.8', shutter: '1/160s', iso: 'ISO 800' },
   },
   {
     id: 38,
@@ -475,7 +432,6 @@ const photoList: Photo[] = [
     size: '9.1MB',
     date: '2024-04-22',
     tags: ['大理', '洱海', '日出'],
-    camera: { focal: '85mm', aperture: 'f/1.8', shutter: '1/800s', iso: 'ISO 200' },
   },
   {
     id: 39,
@@ -487,7 +443,6 @@ const photoList: Photo[] = [
     size: '7.4MB',
     date: '2024-04-23',
     tags: ['张家界', '天门山', '玻璃栈道'],
-    camera: { focal: '16mm', aperture: 'f/8', shutter: '1/200s', iso: 'ISO 400' },
   },
   {
     id: 40,
@@ -499,7 +454,6 @@ const photoList: Photo[] = [
     size: '10.4MB',
     date: '2024-04-24',
     tags: ['黄山', '云海', '奇松'],
-    camera: { focal: '24mm', aperture: 'f/11', shutter: '1/125s', iso: 'ISO 320' },
   },
   {
     id: 41,
@@ -511,7 +465,6 @@ const photoList: Photo[] = [
     size: '6.7MB',
     date: '2024-04-25',
     tags: ['泰山', '日出', '登顶'],
-    camera: { focal: '35mm', aperture: 'f/8', shutter: '1/250s', iso: 'ISO 200' },
   },
   {
     id: 42,
@@ -523,7 +476,6 @@ const photoList: Photo[] = [
     size: '33.6MB',
     date: '2024-04-26',
     tags: ['华山', '险峻', '登山'],
-    camera: { focal: '28mm', aperture: 'f/5.6', shutter: '1/320s', iso: 'ISO 400' },
   },
   {
     id: 43,
@@ -535,7 +487,6 @@ const photoList: Photo[] = [
     size: '8.6MB',
     date: '2024-04-27',
     tags: ['峨眉山', '佛教', '金顶'],
-    camera: { focal: '50mm', aperture: 'f/4', shutter: '1/200s', iso: 'ISO 250' },
   },
   {
     id: 44,
@@ -547,7 +498,6 @@ const photoList: Photo[] = [
     size: '7.8MB',
     date: '2024-04-28',
     tags: ['九寨沟', '彩池', '自然'],
-    camera: { focal: '70mm', aperture: 'f/8', shutter: '1/160s', iso: 'ISO 100' },
   },
   {
     id: 45,
@@ -559,7 +509,6 @@ const photoList: Photo[] = [
     size: '9.3MB',
     date: '2024-04-29',
     tags: ['稻城亚丁', '雪山', '藏区'],
-    camera: { focal: '100mm', aperture: 'f/5.6', shutter: '1/500s', iso: 'ISO 200' },
   },
   {
     id: 46,
@@ -571,7 +520,6 @@ const photoList: Photo[] = [
     size: '10.7MB',
     date: '2024-04-30',
     tags: ['婺源', '油菜花', '春天'],
-    camera: { focal: '85mm', aperture: 'f/2.8', shutter: '1/640s', iso: 'ISO 160' },
   },
   {
     id: 47,
@@ -583,7 +531,6 @@ const photoList: Photo[] = [
     size: '29.2MB',
     date: '2024-05-01',
     tags: ['凤凰古城', '吊脚楼', '夜景'],
-    camera: { focal: '24mm', aperture: 'f/2', shutter: '1/30s', iso: 'ISO 3200' },
   },
   {
     id: 48,
@@ -595,7 +542,6 @@ const photoList: Photo[] = [
     size: '8.9MB',
     date: '2024-05-02',
     tags: ['周庄', '水乡', '古镇'],
-    camera: { focal: '35mm', aperture: 'f/5.6', shutter: '1/200s', iso: 'ISO 200' },
   },
   {
     id: 49,
@@ -607,7 +553,6 @@ const photoList: Photo[] = [
     size: '7.5MB',
     date: '2024-05-03',
     tags: ['乌镇', '互联网大会', '江南'],
-    camera: { focal: '50mm', aperture: 'f/4', shutter: '1/125s', iso: 'ISO 400' },
   },
   {
     id: 50,
@@ -619,50 +564,110 @@ const photoList: Photo[] = [
     size: '9.7MB',
     date: '2024-05-04',
     tags: ['敦煌', '莫高窟', '壁画'],
-    camera: { focal: '28mm', aperture: 'f/8', shutter: '1/60s', iso: 'ISO 800' },
   },
 ];
 
 // 虚拟滚动组件
-const VirtualizedPhotoGrid = ({ photos }: { photos: Photo[] }) => {
+const VirtualizedPhotoGrid = memo(({ photos }: { photos: Photo[] }) => {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [visibleRange, setVisibleRange] = useState({ start: 0, end: 20 });
+  const scrollTimeoutRef = useRef<number | null>(null);
+  const lastScrollTopRef = useRef(0);
+  const lastVisibleRangeRef = useRef({ start: 0, end: 20 });
 
-  // 计算每行高度和总高度
-  const itemHeight = 300; // 估算每个图片项的高度
-  const itemsPerRow = Math.floor(window.innerWidth / 300) || 3;
-  const totalRows = Math.ceil(photos.length / itemsPerRow);
-  const totalHeight = totalRows * itemHeight;
+  // 计算每行高度和总高度 - 使用useMemo缓存计算结果
+  const gridConfig = useMemo(() => {
+    const itemHeight = 280; // 优化高度计算
+    const itemWidth = 270;
+    const gap = 8;
+    const containerWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
+    const itemsPerRow = Math.max(1, Math.floor((containerWidth - gap) / (itemWidth + gap)));
+    const totalRows = Math.ceil(photos.length / itemsPerRow);
+    const totalHeight = totalRows * (itemHeight + gap);
 
-  // 监听滚动事件
+    return {
+      itemHeight: itemHeight + gap,
+      itemsPerRow,
+      totalRows,
+      totalHeight,
+      itemWidth,
+    };
+  }, [photos.length]);
+
+  // 优化的滚动处理 - 使用 RAF 和更智能的更新策略
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
       const scrollTop = e.currentTarget.scrollTop;
-      const containerHeight = e.currentTarget.clientHeight;
 
-      const startRow = Math.floor(scrollTop / itemHeight);
-      const endRow = Math.min(Math.ceil((scrollTop + containerHeight) / itemHeight) + 1, totalRows);
+      // 如果滚动距离变化很小，跳过更新
+      if (Math.abs(scrollTop - lastScrollTopRef.current) < 10) {
+        return;
+      }
 
-      const start = Math.max(0, startRow * itemsPerRow);
-      const end = Math.min(photos.length, endRow * itemsPerRow);
+      lastScrollTopRef.current = scrollTop;
 
-      setVisibleRange({ start, end });
+      if (scrollTimeoutRef.current) {
+        cancelAnimationFrame(scrollTimeoutRef.current);
+      }
+
+      scrollTimeoutRef.current = requestAnimationFrame(() => {
+        const containerHeight = e.currentTarget.clientHeight;
+        const { itemHeight, itemsPerRow, totalRows } = gridConfig;
+
+        const startRow = Math.max(0, Math.floor(scrollTop / itemHeight) - 1);
+        const endRow = Math.min(totalRows, Math.ceil((scrollTop + containerHeight) / itemHeight) + 2);
+
+        const start = Math.max(0, startRow * itemsPerRow);
+        const end = Math.min(photos.length, endRow * itemsPerRow);
+
+        const newRange = { start, end };
+
+        // 只有当范围真正改变时才更新状态
+        if (newRange.start !== lastVisibleRangeRef.current.start || newRange.end !== lastVisibleRangeRef.current.end) {
+          lastVisibleRangeRef.current = newRange;
+          setVisibleRange(newRange);
+        }
+      });
     },
-    [itemHeight, itemsPerRow, totalRows, photos.length]
+    [gridConfig, photos.length]
   );
 
-  // 获取可见的图片
+  // 获取可见的图片 - 添加预加载范围
   const visiblePhotos = useMemo(() => {
-    return photos.slice(visibleRange.start, visibleRange.end);
+    const buffer = 5; // 预加载缓冲区
+    const start = Math.max(0, visibleRange.start - buffer);
+    const end = Math.min(photos.length, visibleRange.end + buffer);
+    return photos.slice(start, end);
   }, [photos, visibleRange]);
 
+  // 预加载图片
+  useEffect(() => {
+    const preloadImages = () => {
+      visiblePhotos.forEach((photo) => {
+        const img = new Image();
+        img.src = photo.src;
+      });
+    };
+
+    preloadImages();
+  }, [visiblePhotos]);
+
   // 计算偏移量
-  const offsetY = Math.floor(visibleRange.start / itemsPerRow) * itemHeight;
+  const offsetY = Math.floor(visibleRange.start / gridConfig.itemsPerRow) * gridConfig.itemHeight;
+
+  // 优化hover处理
+  const handleHoverStart = useCallback((id: number) => {
+    setHoveredId(id);
+  }, []);
+
+  const handleHoverEnd = useCallback(() => {
+    setHoveredId(null);
+  }, []);
 
   return (
-    <div ref={containerRef} className="w-full h-screen overflow-auto" onScroll={handleScroll}>
-      <div style={{ height: totalHeight, position: 'relative' }}>
+    <div ref={containerRef} className="w-full h-screen overflow-auto virtual-scroll-container" onScroll={handleScroll}>
+      <div style={{ height: gridConfig.totalHeight, position: 'relative' }}>
         <div
           style={{
             transform: `translateY(${offsetY}px)`,
@@ -672,7 +677,13 @@ const VirtualizedPhotoGrid = ({ photos }: { photos: Photo[] }) => {
             right: 0,
           }}
         >
-          <div className="grid gap-2 p-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))' }}>
+          <div
+            className="grid gap-2 p-2"
+            style={{
+              gridTemplateColumns: `repeat(${gridConfig.itemsPerRow}, 1fr)`,
+              width: '100%',
+            }}
+          >
             {visiblePhotos.map((photo, index) => {
               const actualIndex = visibleRange.start + index;
               return (
@@ -681,8 +692,8 @@ const VirtualizedPhotoGrid = ({ photos }: { photos: Photo[] }) => {
                   photo={photo}
                   index={actualIndex}
                   hoveredId={hoveredId}
-                  onHoverStart={() => setHoveredId(photo.id)}
-                  onHoverEnd={() => setHoveredId(null)}
+                  onHoverStart={() => handleHoverStart(photo.id)}
+                  onHoverEnd={handleHoverEnd}
                 />
               );
             })}
@@ -691,145 +702,251 @@ const VirtualizedPhotoGrid = ({ photos }: { photos: Photo[] }) => {
       </div>
     </div>
   );
-};
+});
 
-// 单个照片组件
-const PhotoItem = ({
-  photo,
-  index,
-  hoveredId,
-  onHoverStart,
-  onHoverEnd,
-}: {
-  photo: Photo;
-  index: number;
-  hoveredId: number | null;
-  onHoverStart: () => void;
-  onHoverEnd: () => void;
-}) => {
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [imageError, setImageError] = useState(false);
+// 单个照片组件 - 使用memo优化
+const PhotoItem = memo(
+  ({
+    photo,
+    index,
+    hoveredId,
+    onHoverStart,
+    onHoverEnd,
+  }: {
+    photo: Photo;
+    index: number;
+    hoveredId: number | null;
+    onHoverStart: () => void;
+    onHoverEnd: () => void;
+  }) => {
+    const [imageLoaded, setImageLoaded] = useState(false);
+    const [imageError, setImageError] = useState(false);
+    const [shouldLoad, setShouldLoad] = useState(false);
+    const imgRef = useRef<HTMLImageElement>(null);
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.8 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{
-        duration: 0.3,
-        delay: index * 0.01,
-        ease: 'easeOut',
-      }}
-      whileHover={{ scale: 1.02, zIndex: 10 }}
-      onHoverStart={onHoverStart}
-      onHoverEnd={onHoverEnd}
-      className="relative overflow-hidden rounded-xs cursor-pointer group"
-      style={{
+    // 缓存图片加载处理函数
+    const handleImageLoad = useCallback(() => {
+      setImageLoaded(true);
+    }, []);
+
+    const handleImageError = useCallback(() => {
+      setImageError(true);
+    }, []);
+
+    // 缓存动画配置 - 优化悬停效果
+    const animationConfig = useMemo(
+      () => ({
+        initial: { opacity: 0, scale: 0.9 },
+        animate: { opacity: 1, scale: 1 },
+        transition: {
+          duration: 0.2,
+          delay: Math.min(index * 0.005, 0.2),
+          ease: [0.25, 0.1, 0.25, 1] as const,
+        },
+        whileHover: {
+          zIndex: 10,
+          transition: {
+            duration: 0.3,
+            ease: [0.25, 0.1, 0.25, 1] as const,
+          },
+        },
+        whileTap: { scale: 0.98 },
+      }),
+      [index]
+    );
+
+    // 缓存样式
+    const containerStyle = useMemo(
+      () => ({
         aspectRatio: `${photo.width} / ${photo.height}`,
-      }}
-    >
-      {/* 占位符 */}
-      {!imageLoaded && !imageError && (
-        <div className="w-full h-full bg-gray-800 animate-pulse flex items-center justify-center">
-          <div className="w-8 h-8 border-2 border-gray-600 border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      )}
+      }),
+      [photo.width, photo.height]
+    );
 
-      {/* 错误状态 */}
-      {imageError && (
-        <div className="w-full h-full bg-gray-800 flex items-center justify-center">
-          <div className="text-gray-400 text-sm">加载失败</div>
-        </div>
-      )}
+    // 缓存悬停状态
+    const isHovered = hoveredId === photo.id;
 
-      {/* 图片 */}
-      {!imageError && (
-        <img
-          src={photo.src}
-          alt={photo.title}
-          loading="lazy"
-          onLoad={() => setImageLoaded(true)}
-          onError={() => setImageError(true)}
-          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
-            imageLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-      )}
+    // Intersection Observer 优化图片加载
+    useEffect(() => {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              setShouldLoad(true);
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { rootMargin: '50px' } // 提前50px开始加载
+      );
 
-      {/* 悬停遮罩 - 只在图片加载完成后显示 */}
-      {imageLoaded && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: hoveredId === photo.id ? 1 : 0 }}
-          transition={{ duration: 0.2 }}
-          className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/70 backdrop-blur-sm"
-        >
-          <div className="absolute inset-0 p-4 flex flex-col justify-between">
-            {/* 顶部信息 */}
-            <div className="space-y-2">
-              <h3 className="text-white font-bold text-xl tracking-wider">{photo.title}</h3>
-              <p className="text-gray-200 text-sm font-medium">
-                {photo.format} • {photo.width}×{photo.height} • {photo.size}
-              </p>
-            </div>
+      if (imgRef.current) {
+        observer.observe(imgRef.current);
+      }
 
-            {/* 底部信息 */}
-            <div>
-              {/* 拍摄参数 */}
-              {photo.camera && (
-                <div className="grid grid-cols-2 gap-2">
-                  {photo.camera.focal && (
-                    <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md rounded-lg px-3 py-2 border border-white/20">
-                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="3" />
-                        <path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
-                      </svg>
-                      <span className="text-white text-sm font-medium">{photo.camera.focal}</span>
-                    </div>
-                  )}
-                  {photo.camera.aperture && (
-                    <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md rounded-lg px-3 py-2 border border-white/20">
-                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="10" />
-                        <circle cx="12" cy="12" r="4" />
-                      </svg>
-                      <span className="text-white text-sm font-medium">{photo.camera.aperture}</span>
-                    </div>
-                  )}
-                  {photo.camera.shutter && (
-                    <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md rounded-lg px-3 py-2 border border-white/20">
-                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path d="M12 8v4l3 3" />
-                        <circle cx="12" cy="12" r="10" />
-                      </svg>
-                      <span className="text-white text-sm font-medium">{photo.camera.shutter}</span>
-                    </div>
-                  )}
-                  {photo.camera.iso && (
-                    <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md rounded-lg px-3 py-2 border border-white/20">
-                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <rect x="2" y="6" width="20" height="12" rx="2" />
-                        <path d="M6 10h4m-4 4h4" />
-                      </svg>
-                      <span className="text-white text-sm font-medium">{photo.camera.iso}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+      return () => observer.disconnect();
+    }, []);
+
+    return (
+      <motion.div
+        {...animationConfig}
+        onHoverStart={onHoverStart}
+        onHoverEnd={onHoverEnd}
+        className="relative overflow-hidden rounded-lg cursor-pointer group photo-item"
+        style={{
+          ...containerStyle,
+          boxShadow: isHovered
+            ? '0 20px 40px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1)'
+            : '0 4px 8px rgba(0, 0, 0, 0.1)',
+        }}
+      >
+        {/* 占位符 */}
+        {!imageLoaded && !imageError && (
+          <div className="w-full h-full bg-gray-800 animate-pulse flex items-center justify-center">
+            <div className="w-8 h-8 border-2 border-gray-600 border-t-transparent rounded-full animate-spin"></div>
           </div>
-        </motion.div>
-      )}
-    </motion.div>
-  );
-};
+        )}
+
+        {/* 错误状态 */}
+        {imageError && (
+          <div className="w-full h-full bg-gray-800 flex items-center justify-center">
+            <div className="text-gray-400 text-sm">加载失败</div>
+          </div>
+        )}
+
+        {/* 图片 */}
+        {!imageError && (
+          <img
+            ref={imgRef}
+            src={shouldLoad ? photo.src : undefined}
+            alt={photo.title}
+            loading="lazy"
+            decoding="async"
+            onLoad={handleImageLoad}
+            onError={handleImageError}
+            className={`w-full h-full object-cover transition-opacity duration-200 ${
+              imageLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        )}
+
+        {/* 悬停遮罩 - 底部信息布局 */}
+        {imageLoaded && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: isHovered ? 1 : 0 }}
+            transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+            className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"
+          >
+            {/* 底部信息区域 */}
+            <motion.div
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: isHovered ? 0 : 20, opacity: isHovered ? 1 : 0 }}
+              transition={{ duration: 0.4, delay: 0.1, ease: [0.25, 0.1, 0.25, 1] }}
+              className="absolute bottom-0 left-0 right-0 p-4"
+            >
+              {/* 文件名 */}
+              <motion.h3
+                initial={{ y: 10, opacity: 0 }}
+                animate={{ y: isHovered ? 0 : 10, opacity: isHovered ? 1 : 0 }}
+                transition={{ duration: 0.3, delay: 0.2 }}
+                className="text-white font-bold text-lg mb-2"
+              >
+                {photo.title}
+              </motion.h3>
+
+              {/* 文件信息 */}
+              <motion.p
+                initial={{ y: 10, opacity: 0 }}
+                animate={{ y: isHovered ? 0 : 10, opacity: isHovered ? 1 : 0 }}
+                transition={{ duration: 0.3, delay: 0.3 }}
+                className="text-gray-200 text-sm mb-3"
+              >
+                {photo.format} • {photo.width} × {photo.height} • {photo.size}
+              </motion.p>
+
+              {/* 标签 */}
+              {photo.tags && photo.tags.length > 0 && (
+                <motion.div
+                  initial={{ y: 10, opacity: 0 }}
+                  animate={{ y: isHovered ? 0 : 10, opacity: isHovered ? 1 : 0 }}
+                  transition={{ duration: 0.3, delay: 0.4 }}
+                  className="flex flex-wrap gap-2"
+                >
+                  {photo.tags.slice(0, 3).map((tag, index) => (
+                    <motion.span
+                      key={tag}
+                      initial={{ scale: 0.8, opacity: 0 }}
+                      animate={{ scale: isHovered ? 1 : 0.8, opacity: isHovered ? 1 : 0 }}
+                      transition={{ duration: 0.2, delay: 0.5 + index * 0.1 }}
+                      className="text-white text-xs bg-white/20 backdrop-blur-md px-3 py-1.5 rounded-full font-medium border border-white/30"
+                    >
+                      {tag}
+                    </motion.span>
+                  ))}
+                </motion.div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </motion.div>
+    );
+  }
+);
 
 export default () => {
   const [photos] = useState<Photo[]>(photoList);
+  const [performanceStats, setPerformanceStats] = useState({
+    domNodes: 0,
+    renderTime: 0,
+    memoryUsage: 0,
+  });
+
+  // 性能监控
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'development') {
+      const updateStats = () => {
+        setPerformanceStats({
+          domNodes: document.querySelectorAll('*').length,
+          renderTime: performance.now(),
+          memoryUsage: (performance as any).memory?.usedJSHeapSize || 0,
+        });
+      };
+
+      const observer = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (entry.entryType === 'measure') {
+            console.log(`Performance: ${entry.name} took ${entry.duration}ms`);
+          }
+        }
+      });
+      observer.observe({ entryTypes: ['measure'] });
+
+      // 定期更新性能统计
+      const interval = setInterval(updateStats, 1000);
+
+      return () => {
+        observer.disconnect();
+        clearInterval(interval);
+      };
+    }
+  }, []);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
       {/* 照片墙 */}
       <VirtualizedPhotoGrid photos={photos} />
+
+      {/* 开发环境下的性能信息 */}
+      {process.env.NODE_ENV === 'development' && (
+        <div className="fixed top-4 right-4 bg-black/80 text-white text-xs p-3 rounded backdrop-blur-sm z-50 font-mono">
+          <div className="font-bold mb-2">性能监控</div>
+          <div>总图片数: {photos.length}</div>
+          <div>DOM节点: {performanceStats.domNodes}</div>
+          <div>内存使用: {Math.round(performanceStats.memoryUsage / 1024 / 1024)}MB</div>
+          <div>渲染时间: {Math.round(performanceStats.renderTime)}ms</div>
+        </div>
+      )}
     </div>
   );
 };
