@@ -157,8 +157,8 @@ const VirtualizedPhotoGrid = memo(
       const gap = 4; // 减小间隙
       const containerWidth = windowWidth;
 
-      // 根据最小列宽计算能放下的列数
-      const columns = Math.max(1, Math.floor((containerWidth + gap) / (minColumnWidth + gap)));
+      // 根据最小列宽计算能放下的列数，移动端至少 2 列
+      const columns = Math.max(2, Math.floor((containerWidth + gap) / (minColumnWidth + gap)));
 
       // 计算实际图片宽度，填满整个空间
       const itemWidth = (containerWidth - (columns - 1) * gap) / columns;
