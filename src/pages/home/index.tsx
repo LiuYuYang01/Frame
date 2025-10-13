@@ -998,11 +998,11 @@ const PhotoInfoPanel = memo(
           </button>
 
           {/* 图片预览 */}
-          <div className="mb-6 mt-2.5 relative">
+          <div className="group mb-6 mt-2.5 relative">
             <img src={photo.src} alt={photo.title} className="w-full h-64 object-cover rounded-lg" />
 
             {/* 左右切换按钮 */}
-            <div className="absolute inset-y-0 left-0 right-0 flex items-center justify-between px-2">
+            <div className="group-hover:opacity-100 opacity-0 absolute inset-y-0 left-0 right-0 flex items-center justify-between px-2 transition-opacity">
               <button
                 onClick={onPrevious}
                 disabled={!hasPrevious}
