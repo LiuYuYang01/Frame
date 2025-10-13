@@ -568,191 +568,201 @@ const photoList: Photo[] = [
 ];
 
 // 虚拟滚动组件
-const VirtualizedPhotoGrid = memo(({ photos }: { photos: Photo[] }) => {
-  const [hoveredId, setHoveredId] = useState<number | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [visibleRange, setVisibleRange] = useState({ start: 0, end: 20 });
-  const scrollTimeoutRef = useRef<number | null>(null);
-  const lastScrollTopRef = useRef(0);
-  const lastVisibleRangeRef = useRef({ start: 0, end: 20 });
+const VirtualizedPhotoGrid = memo(
+  ({ photos, onPhotoClick }: { photos: Photo[]; onPhotoClick: (photo: Photo) => void }) => {
+    const [hoveredId, setHoveredId] = useState<number | null>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const [visibleRange, setVisibleRange] = useState({ start: 0, end: 20 });
+    const scrollTimeoutRef = useRef<number | null>(null);
+    const lastScrollTopRef = useRef(0);
+    const lastVisibleRangeRef = useRef({ start: 0, end: 20 });
 
-  // 瀑布流配置
-  const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
+    // 瀑布流配置
+    const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
 
-  const masonryConfig = useMemo(() => {
-    const minColumnWidth = 270; // 最小列宽
-    const gap = 4; // 减小间隙
-    const containerWidth = windowWidth;
+    const masonryConfig = useMemo(() => {
+      const minColumnWidth = 270; // 最小列宽
+      const gap = 4; // 减小间隙
+      const containerWidth = windowWidth;
 
-    // 根据最小列宽计算能放下的列数
-    const columns = Math.max(1, Math.floor((containerWidth + gap) / (minColumnWidth + gap)));
+      // 根据最小列宽计算能放下的列数
+      const columns = Math.max(1, Math.floor((containerWidth + gap) / (minColumnWidth + gap)));
 
-    // 计算实际图片宽度，填满整个空间
-    const itemWidth = (containerWidth - (columns - 1) * gap) / columns;
+      // 计算实际图片宽度，填满整个空间
+      const itemWidth = (containerWidth - (columns - 1) * gap) / columns;
 
-    return {
-      columns,
-      itemWidth,
-      gap,
-      containerWidth,
-    };
-  }, [windowWidth]);
+      return {
+        columns,
+        itemWidth,
+        gap,
+        containerWidth,
+      };
+    }, [windowWidth]);
 
-  // 监听窗口大小变化
-  useEffect(() => {
-    const handleResize = () => {
-      setWindowWidth(window.innerWidth);
-    };
+    // 监听窗口大小变化
+    useEffect(() => {
+      const handleResize = () => {
+        setWindowWidth(window.innerWidth);
+      };
 
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+      window.addEventListener('resize', handleResize);
+      return () => window.removeEventListener('resize', handleResize);
+    }, []);
 
-  // 获取可见的图片 - 添加预加载范围
-  const visiblePhotos = useMemo(() => {
-    const buffer = 5; // 预加载缓冲区
-    const start = Math.max(0, visibleRange.start - buffer);
-    const end = Math.min(photos.length, visibleRange.end + buffer);
-    return photos.slice(start, end);
-  }, [photos, visibleRange]);
+    // 获取可见的图片 - 添加预加载范围
+    const visiblePhotos = useMemo(() => {
+      const buffer = 5; // 预加载缓冲区
+      const start = Math.max(0, visibleRange.start - buffer);
+      const end = Math.min(photos.length, visibleRange.end + buffer);
+      return photos.slice(start, end);
+    }, [photos, visibleRange]);
 
-  // 瀑布流布局计算
-  const [masonryLayout, setMasonryLayout] = useState<Array<{ top: number; left: number; height: number }>>([]);
-  const [containerHeight, setContainerHeight] = useState(0);
+    // 瀑布流布局计算
+    const [masonryLayout, setMasonryLayout] = useState<Array<{ top: number; left: number; height: number }>>([]);
+    const [containerHeight, setContainerHeight] = useState(0);
 
-  useEffect(() => {
-    if (visiblePhotos.length === 0) return;
+    useEffect(() => {
+      if (visiblePhotos.length === 0) return;
 
-    const { columns, itemWidth, gap } = masonryConfig;
-    const columnHeights = new Array(columns).fill(0);
-    const layout: Array<{ top: number; left: number; height: number }> = [];
+      const { columns, itemWidth, gap } = masonryConfig;
+      const columnHeights = new Array(columns).fill(0);
+      const layout: Array<{ top: number; left: number; height: number }> = [];
 
-    // 计算所有可见图片的布局
-    visiblePhotos.forEach((photo, index) => {
-      const actualIndex = visibleRange.start + index;
-      const aspectRatio = photo.height / photo.width;
-      const itemHeight = itemWidth * aspectRatio;
+      // 计算所有可见图片的布局
+      visiblePhotos.forEach((photo, index) => {
+        const actualIndex = visibleRange.start + index;
+        const aspectRatio = photo.height / photo.width;
+        const itemHeight = itemWidth * aspectRatio;
 
-      // 找到最短的列
-      const shortestColumnIndex = columnHeights.indexOf(Math.min(...columnHeights));
+        // 找到最短的列
+        const shortestColumnIndex = columnHeights.indexOf(Math.min(...columnHeights));
 
-      // 计算位置
-      const left = shortestColumnIndex * (itemWidth + gap);
-      const top = columnHeights[shortestColumnIndex];
+        // 计算位置
+        const left = shortestColumnIndex * (itemWidth + gap);
+        const top = columnHeights[shortestColumnIndex];
 
-      layout[actualIndex] = { top, left, height: itemHeight };
+        layout[actualIndex] = { top, left, height: itemHeight };
 
-      // 更新列高度
-      columnHeights[shortestColumnIndex] += itemHeight + gap;
-    });
-
-    setMasonryLayout((prev) => {
-      const newLayout = [...prev];
-      layout.forEach((item, index) => {
-        if (item) newLayout[index] = item;
+        // 更新列高度
+        columnHeights[shortestColumnIndex] += itemHeight + gap;
       });
-      return newLayout;
-    });
 
-    setContainerHeight(Math.max(...columnHeights));
-  }, [visiblePhotos, visibleRange, masonryConfig]);
+      setMasonryLayout((prev) => {
+        const newLayout = [...prev];
+        layout.forEach((item, index) => {
+          if (item) newLayout[index] = item;
+        });
+        return newLayout;
+      });
 
-  // 优化的滚动处理 - 使用 RAF 和更智能的更新策略
-  const handleScroll = useCallback(
-    (e: React.UIEvent<HTMLDivElement>) => {
-      const scrollTop = e.currentTarget.scrollTop;
+      setContainerHeight(Math.max(...columnHeights));
+    }, [visiblePhotos, visibleRange, masonryConfig]);
 
-      // 如果滚动距离变化很小，跳过更新
-      if (Math.abs(scrollTop - lastScrollTopRef.current) < 10) {
-        return;
-      }
+    // 优化的滚动处理 - 使用 RAF 和更智能的更新策略
+    const handleScroll = useCallback(
+      (e: React.UIEvent<HTMLDivElement>) => {
+        const scrollTop = e.currentTarget.scrollTop;
 
-      lastScrollTopRef.current = scrollTop;
-
-      if (scrollTimeoutRef.current) {
-        cancelAnimationFrame(scrollTimeoutRef.current);
-      }
-
-      scrollTimeoutRef.current = requestAnimationFrame(() => {
-        const viewportHeight = e.currentTarget.clientHeight;
-        const buffer = 200; // 缓冲区
-
-        // 简单的范围计算，基于滚动位置
-        const start = Math.max(0, Math.floor(scrollTop / 300) * masonryConfig.columns - buffer / 300);
-        const end = Math.min(
-          photos.length,
-          Math.ceil((scrollTop + viewportHeight) / 300) * masonryConfig.columns + buffer / 300
-        );
-
-        const newRange = { start, end };
-
-        // 只有当范围真正改变时才更新状态
-        if (newRange.start !== lastVisibleRangeRef.current.start || newRange.end !== lastVisibleRangeRef.current.end) {
-          lastVisibleRangeRef.current = newRange;
-          setVisibleRange(newRange);
+        // 如果滚动距离变化很小，跳过更新
+        if (Math.abs(scrollTop - lastScrollTopRef.current) < 10) {
+          return;
         }
-      });
-    },
-    [masonryConfig, photos.length]
-  );
 
-  // 预加载图片
-  useEffect(() => {
-    const preloadImages = () => {
-      visiblePhotos.forEach((photo) => {
-        const img = new Image();
-        img.src = photo.src;
-      });
-    };
+        lastScrollTopRef.current = scrollTop;
 
-    preloadImages();
-  }, [visiblePhotos]);
+        if (scrollTimeoutRef.current) {
+          cancelAnimationFrame(scrollTimeoutRef.current);
+        }
 
-  // 瀑布流不需要偏移量计算
+        scrollTimeoutRef.current = requestAnimationFrame(() => {
+          const viewportHeight = e.currentTarget.clientHeight;
+          const buffer = 200; // 缓冲区
 
-  // 优化hover处理
-  const handleHoverStart = useCallback((id: number) => {
-    setHoveredId(id);
-  }, []);
-
-  const handleHoverEnd = useCallback(() => {
-    setHoveredId(null);
-  }, []);
-
-  return (
-    <div ref={containerRef} className="w-full h-screen py-1 overflow-auto virtual-scroll-container" onScroll={handleScroll}>
-      <div style={{ height: containerHeight, position: 'relative' }}>
-        {visiblePhotos.map((photo, index) => {
-          const actualIndex = visibleRange.start + index;
-          const layout = masonryLayout[actualIndex];
-
-          if (!layout) return null;
-
-          return (
-            <div
-              key={photo.id}
-              style={{
-                position: 'absolute',
-                top: layout.top,
-                left: layout.left,
-                width: masonryConfig.itemWidth,
-                height: layout.height,
-              }}
-            >
-              <PhotoItem
-                photo={photo}
-                index={actualIndex}
-                hoveredId={hoveredId}
-                onHoverStart={() => handleHoverStart(photo.id)}
-                onHoverEnd={handleHoverEnd}
-              />
-            </div>
+          // 简单的范围计算，基于滚动位置
+          const start = Math.max(0, Math.floor(scrollTop / 300) * masonryConfig.columns - buffer / 300);
+          const end = Math.min(
+            photos.length,
+            Math.ceil((scrollTop + viewportHeight) / 300) * masonryConfig.columns + buffer / 300
           );
-        })}
+
+          const newRange = { start, end };
+
+          // 只有当范围真正改变时才更新状态
+          if (
+            newRange.start !== lastVisibleRangeRef.current.start ||
+            newRange.end !== lastVisibleRangeRef.current.end
+          ) {
+            lastVisibleRangeRef.current = newRange;
+            setVisibleRange(newRange);
+          }
+        });
+      },
+      [masonryConfig, photos.length]
+    );
+
+    // 预加载图片
+    useEffect(() => {
+      const preloadImages = () => {
+        visiblePhotos.forEach((photo) => {
+          const img = new Image();
+          img.src = photo.src;
+        });
+      };
+
+      preloadImages();
+    }, [visiblePhotos]);
+
+    // 瀑布流不需要偏移量计算
+
+    // 优化hover处理
+    const handleHoverStart = useCallback((id: number) => {
+      setHoveredId(id);
+    }, []);
+
+    const handleHoverEnd = useCallback(() => {
+      setHoveredId(null);
+    }, []);
+
+    return (
+      <div
+        ref={containerRef}
+        className="w-full h-screen py-1 overflow-auto virtual-scroll-container"
+        onScroll={handleScroll}
+      >
+        <div style={{ height: containerHeight, position: 'relative' }}>
+          {visiblePhotos.map((photo, index) => {
+            const actualIndex = visibleRange.start + index;
+            const layout = masonryLayout[actualIndex];
+
+            if (!layout) return null;
+
+            return (
+              <div
+                key={photo.id}
+                style={{
+                  position: 'absolute',
+                  top: layout.top,
+                  left: layout.left,
+                  width: masonryConfig.itemWidth,
+                  height: layout.height,
+                }}
+              >
+                <PhotoItem
+                  photo={photo}
+                  index={actualIndex}
+                  hoveredId={hoveredId}
+                  onHoverStart={() => handleHoverStart(photo.id)}
+                  onHoverEnd={handleHoverEnd}
+                  onClick={() => onPhotoClick(photo)}
+                />
+              </div>
+            );
+          })}
+        </div>
       </div>
-    </div>
-  );
-});
+    );
+  }
+);
 
 // 单个照片组件 - 使用memo优化
 const PhotoItem = memo(
@@ -762,12 +772,14 @@ const PhotoItem = memo(
     hoveredId,
     onHoverStart,
     onHoverEnd,
+    onClick,
   }: {
     photo: Photo;
     index: number;
     hoveredId: number | null;
     onHoverStart: () => void;
     onHoverEnd: () => void;
+    onClick: () => void;
   }) => {
     const [imageLoaded, setImageLoaded] = useState(false);
     const [imageError, setImageError] = useState(false);
@@ -843,6 +855,7 @@ const PhotoItem = memo(
         {...animationConfig}
         onHoverStart={onHoverStart}
         onHoverEnd={onHoverEnd}
+        onClick={onClick}
         className="relative overflow-hidden cursor-pointer group photo-item"
         style={{
           ...containerStyle,
@@ -945,13 +958,211 @@ const PhotoItem = memo(
   }
 );
 
+// 图片信息面板组件
+const PhotoInfoPanel = memo(
+  ({
+    photo,
+    isVisible,
+    onClose,
+    allPhotos,
+    onPrevious,
+    onNext,
+  }: {
+    photo: Photo | null;
+    isVisible: boolean;
+    onClose: () => void;
+    allPhotos: Photo[];
+    onPrevious: () => void;
+    onNext: () => void;
+  }) => {
+    if (!photo || !isVisible) return null;
+
+    const currentIndex = allPhotos.findIndex((p) => p.id === photo.id);
+    const hasPrevious = currentIndex > 0;
+    const hasNext = currentIndex < allPhotos.length - 1;
+
+    return (
+      <motion.div
+        initial={{ x: 400, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        exit={{ x: 400, opacity: 0 }}
+        transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+        className="fixed top-0 right-0 w-96 h-full bg-gray-900/80 backdrop-blur-md border-l border-gray-700 z-50 overflow-y-auto"
+      >
+        <div className="p-6">
+          {/* 关闭按钮 */}
+          <button onClick={onClose} className="absolute top-1.5 right-1 text-gray-400 hover:text-blue-500 transition-colors cursor-pointer">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+
+          {/* 图片预览 */}
+          <div className="mb-6 mt-2.5 relative">
+            <img src={photo.src} alt={photo.title} className="w-full h-64 object-cover rounded-lg" />
+
+            {/* 左右切换按钮 */}
+            <div className="absolute inset-y-0 left-0 right-0 flex items-center justify-between px-2">
+              <button
+                onClick={onPrevious}
+                disabled={!hasPrevious}
+                className={`p-2 rounded-full transition-all cursor-pointer ${
+                  hasPrevious
+                    ? 'bg-black/50 hover:bg-black/70 text-white'
+                    : 'bg-black/20 text-gray-500 cursor-not-allowed'
+                }`}
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+
+              <button
+                onClick={onNext}
+                disabled={!hasNext}
+                className={`p-2 rounded-full transition-all cursor-pointer ${
+                  hasNext ? 'bg-black/50 hover:bg-black/70 text-white' : 'bg-black/20 text-gray-500 cursor-not-allowed'
+                }`}
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+
+            {/* 图片计数器 */}
+            <div className="absolute top-2 left-2 bg-black/50 text-white px-2 py-1 rounded text-sm">
+              {currentIndex + 1} / {allPhotos.length}
+            </div>
+          </div>
+
+          {/* 基本信息 */}
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-2xl font-bold text-white mb-2">{photo.title}</h2>
+              <p className="text-gray-300 text-sm">
+                {photo.format} • {photo.width} × {photo.height} • {photo.size}
+              </p>
+            </div>
+
+            {/* 拍摄日期 */}
+            <div>
+              <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">拍摄日期</h3>
+              <p className="text-white">{photo.date}</p>
+            </div>
+
+            {/* 标签 */}
+            {photo.tags && photo.tags.length > 0 && (
+              <div>
+                <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">标签</h3>
+                <div className="flex flex-wrap gap-2">
+                  {photo.tags.map((tag, index) => (
+                    <span
+                      key={index}
+                      className="text-white text-xs bg-white/30 backdrop-blur-md px-3 py-1.5 rounded-full font-medium"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 图片链接 */}
+            <div>
+              <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">图片链接</h3>
+              <div className="bg-gray-800 p-3 rounded-lg">
+                <p
+                  className="text-gray-300 text-xs hover:text-blue-500 cursor-pointer break-all transition-colors duration-200"
+                  onClick={() => window.open(photo.src, '_blank')}
+                >
+                  {photo.src}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+);
+
 export default () => {
   const [photos] = useState<Photo[]>(photoList);
+  const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
+  const [isPanelVisible, setIsPanelVisible] = useState(false);
+
+  // 处理图片点击
+  const handlePhotoClick = useCallback((photo: Photo) => {
+    setSelectedPhoto(photo);
+    setIsPanelVisible(true);
+  }, []);
+
+  // 切换到上一张图片
+  const handlePrevious = useCallback(() => {
+    if (!selectedPhoto) return;
+    const currentIndex = photos.findIndex((p) => p.id === selectedPhoto.id);
+    if (currentIndex > 0) {
+      setSelectedPhoto(photos[currentIndex - 1]);
+    }
+  }, [selectedPhoto, photos]);
+
+  // 切换到下一张图片
+  const handleNext = useCallback(() => {
+    if (!selectedPhoto) return;
+    const currentIndex = photos.findIndex((p) => p.id === selectedPhoto.id);
+    if (currentIndex < photos.length - 1) {
+      setSelectedPhoto(photos[currentIndex + 1]);
+    }
+  }, [selectedPhoto, photos]);
+
+  // 关闭面板
+  const handleClosePanel = useCallback(() => {
+    setIsPanelVisible(false);
+    setTimeout(() => {
+      setSelectedPhoto(null);
+    }, 300); // 等待动画完成
+  }, []);
+
+  // 键盘快捷键支持
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isPanelVisible) return;
+
+      switch (e.key) {
+        case 'ArrowLeft':
+          e.preventDefault();
+          handlePrevious();
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          handleNext();
+          break;
+        case 'Escape':
+          e.preventDefault();
+          handleClosePanel();
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isPanelVisible, handlePrevious, handleNext, handleClosePanel]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
       {/* 照片墙 */}
-      <VirtualizedPhotoGrid photos={photos} />
+      <VirtualizedPhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
+
+      {/* 图片信息面板 */}
+      <PhotoInfoPanel
+        photo={selectedPhoto}
+        isVisible={isPanelVisible}
+        onClose={handleClosePanel}
+        allPhotos={photos}
+        onPrevious={handlePrevious}
+        onNext={handleNext}
+      />
     </div>
   );
 };
