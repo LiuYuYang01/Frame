@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Drawer, DrawerContent, DrawerHeader, DrawerBody } from '@heroui/react';
-import { type Photo } from '@/types/app/home';
+import type { Photo } from '@/types/app/home';
 
 interface PhotoInfoPanelProps {
   photo: Photo | null;

@@ -1,4 +1,4 @@
-import { type Photo } from '@/types/app/home';
+import type { Photo } from '@/types/app/home';
 
 // 生成50张图片数据（使用国内图床）
 export const photoList: Photo[] = [
@@ -124,4 +124,3 @@ export const photoList: Photo[] = [
     tags: ['哈尔滨', '冰雪大世界', '冰雕'],
   },
 ];
-

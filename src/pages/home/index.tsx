@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { type Photo } from '@/types/app/home';
+import type { Photo } from '@/types/app/home';
 import { photoList } from './data';
 import { VirtualizedPhotoGrid } from './components/VirtualizedPhotoGrid';
 import { PhotoInfoPanel } from './components/PhotoInfoPanel';

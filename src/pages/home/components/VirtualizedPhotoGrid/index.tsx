@@ -1,5 +1,5 @@
 import { useState, useRef, useMemo, useCallback, memo, useEffect } from 'react';
-import { type Photo } from '@/types/app/home';
+import type { Photo } from '@/types/app/home';
 import { PhotoItem } from '../PhotoItem';
 
 interface VirtualizedPhotoGridProps {
@@ -127,10 +127,7 @@ export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedP
         const newRange = { start, end };
 
         // 只有当范围真正改变时才更新状态
-        if (
-          newRange.start !== lastVisibleRangeRef.current.start ||
-          newRange.end !== lastVisibleRangeRef.current.end
-        ) {
+        if (newRange.start !== lastVisibleRangeRef.current.start || newRange.end !== lastVisibleRangeRef.current.end) {
           lastVisibleRangeRef.current = newRange;
           setVisibleRange(newRange);
         }
