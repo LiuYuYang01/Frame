@@ -576,24 +576,86 @@ const VirtualizedPhotoGrid = memo(({ photos }: { photos: Photo[] }) => {
   const lastScrollTopRef = useRef(0);
   const lastVisibleRangeRef = useRef({ start: 0, end: 20 });
 
-  // 计算每行高度和总高度 - 使用useMemo缓存计算结果
-  const gridConfig = useMemo(() => {
-    const itemHeight = 280; // 优化高度计算
-    const itemWidth = 270;
-    const gap = 8;
-    const containerWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
-    const itemsPerRow = Math.max(1, Math.floor((containerWidth - gap) / (itemWidth + gap)));
-    const totalRows = Math.ceil(photos.length / itemsPerRow);
-    const totalHeight = totalRows * (itemHeight + gap);
+  // 瀑布流配置
+  const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
+
+  const masonryConfig = useMemo(() => {
+    const minColumnWidth = 270; // 最小列宽
+    const gap = 4; // 减小间隙
+    const containerWidth = windowWidth;
+
+    // 根据最小列宽计算能放下的列数
+    const columns = Math.max(1, Math.floor((containerWidth + gap) / (minColumnWidth + gap)));
+
+    // 计算实际图片宽度，填满整个空间
+    const itemWidth = (containerWidth - (columns - 1) * gap) / columns;
 
     return {
-      itemHeight: itemHeight + gap,
-      itemsPerRow,
-      totalRows,
-      totalHeight,
+      columns,
       itemWidth,
+      gap,
+      containerWidth,
     };
-  }, [photos.length]);
+  }, [windowWidth]);
+
+  // 监听窗口大小变化
+  useEffect(() => {
+    const handleResize = () => {
+      setWindowWidth(window.innerWidth);
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // 获取可见的图片 - 添加预加载范围
+  const visiblePhotos = useMemo(() => {
+    const buffer = 5; // 预加载缓冲区
+    const start = Math.max(0, visibleRange.start - buffer);
+    const end = Math.min(photos.length, visibleRange.end + buffer);
+    return photos.slice(start, end);
+  }, [photos, visibleRange]);
+
+  // 瀑布流布局计算
+  const [masonryLayout, setMasonryLayout] = useState<Array<{ top: number; left: number; height: number }>>([]);
+  const [containerHeight, setContainerHeight] = useState(0);
+
+  useEffect(() => {
+    if (visiblePhotos.length === 0) return;
+
+    const { columns, itemWidth, gap } = masonryConfig;
+    const columnHeights = new Array(columns).fill(0);
+    const layout: Array<{ top: number; left: number; height: number }> = [];
+
+    // 计算所有可见图片的布局
+    visiblePhotos.forEach((photo, index) => {
+      const actualIndex = visibleRange.start + index;
+      const aspectRatio = photo.height / photo.width;
+      const itemHeight = itemWidth * aspectRatio;
+
+      // 找到最短的列
+      const shortestColumnIndex = columnHeights.indexOf(Math.min(...columnHeights));
+
+      // 计算位置
+      const left = shortestColumnIndex * (itemWidth + gap);
+      const top = columnHeights[shortestColumnIndex];
+
+      layout[actualIndex] = { top, left, height: itemHeight };
+
+      // 更新列高度
+      columnHeights[shortestColumnIndex] += itemHeight + gap;
+    });
+
+    setMasonryLayout((prev) => {
+      const newLayout = [...prev];
+      layout.forEach((item, index) => {
+        if (item) newLayout[index] = item;
+      });
+      return newLayout;
+    });
+
+    setContainerHeight(Math.max(...columnHeights));
+  }, [visiblePhotos, visibleRange, masonryConfig]);
 
   // 优化的滚动处理 - 使用 RAF 和更智能的更新策略
   const handleScroll = useCallback(
@@ -612,14 +674,15 @@ const VirtualizedPhotoGrid = memo(({ photos }: { photos: Photo[] }) => {
       }
 
       scrollTimeoutRef.current = requestAnimationFrame(() => {
-        const containerHeight = e.currentTarget.clientHeight;
-        const { itemHeight, itemsPerRow, totalRows } = gridConfig;
+        const viewportHeight = e.currentTarget.clientHeight;
+        const buffer = 200; // 缓冲区
 
-        const startRow = Math.max(0, Math.floor(scrollTop / itemHeight) - 1);
-        const endRow = Math.min(totalRows, Math.ceil((scrollTop + containerHeight) / itemHeight) + 2);
-
-        const start = Math.max(0, startRow * itemsPerRow);
-        const end = Math.min(photos.length, endRow * itemsPerRow);
+        // 简单的范围计算，基于滚动位置
+        const start = Math.max(0, Math.floor(scrollTop / 300) * masonryConfig.columns - buffer / 300);
+        const end = Math.min(
+          photos.length,
+          Math.ceil((scrollTop + viewportHeight) / 300) * masonryConfig.columns + buffer / 300
+        );
 
         const newRange = { start, end };
 
@@ -630,16 +693,8 @@ const VirtualizedPhotoGrid = memo(({ photos }: { photos: Photo[] }) => {
         }
       });
     },
-    [gridConfig, photos.length]
+    [masonryConfig, photos.length]
   );
-
-  // 获取可见的图片 - 添加预加载范围
-  const visiblePhotos = useMemo(() => {
-    const buffer = 5; // 预加载缓冲区
-    const start = Math.max(0, visibleRange.start - buffer);
-    const end = Math.min(photos.length, visibleRange.end + buffer);
-    return photos.slice(start, end);
-  }, [photos, visibleRange]);
 
   // 预加载图片
   useEffect(() => {
@@ -653,8 +708,7 @@ const VirtualizedPhotoGrid = memo(({ photos }: { photos: Photo[] }) => {
     preloadImages();
   }, [visiblePhotos]);
 
-  // 计算偏移量
-  const offsetY = Math.floor(visibleRange.start / gridConfig.itemsPerRow) * gridConfig.itemHeight;
+  // 瀑布流不需要偏移量计算
 
   // 优化hover处理
   const handleHoverStart = useCallback((id: number) => {
@@ -666,39 +720,35 @@ const VirtualizedPhotoGrid = memo(({ photos }: { photos: Photo[] }) => {
   }, []);
 
   return (
-    <div ref={containerRef} className="w-full h-screen overflow-auto virtual-scroll-container" onScroll={handleScroll}>
-      <div style={{ height: gridConfig.totalHeight, position: 'relative' }}>
-        <div
-          style={{
-            transform: `translateY(${offsetY}px)`,
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-          }}
-        >
-          <div
-            className="grid gap-2 p-2"
-            style={{
-              gridTemplateColumns: `repeat(${gridConfig.itemsPerRow}, 1fr)`,
-              width: '100%',
-            }}
-          >
-            {visiblePhotos.map((photo, index) => {
-              const actualIndex = visibleRange.start + index;
-              return (
-                <PhotoItem
-                  key={photo.id}
-                  photo={photo}
-                  index={actualIndex}
-                  hoveredId={hoveredId}
-                  onHoverStart={() => handleHoverStart(photo.id)}
-                  onHoverEnd={handleHoverEnd}
-                />
-              );
-            })}
-          </div>
-        </div>
+    <div ref={containerRef} className="w-full h-screen py-1 overflow-auto virtual-scroll-container" onScroll={handleScroll}>
+      <div style={{ height: containerHeight, position: 'relative' }}>
+        {visiblePhotos.map((photo, index) => {
+          const actualIndex = visibleRange.start + index;
+          const layout = masonryLayout[actualIndex];
+
+          if (!layout) return null;
+
+          return (
+            <div
+              key={photo.id}
+              style={{
+                position: 'absolute',
+                top: layout.top,
+                left: layout.left,
+                width: masonryConfig.itemWidth,
+                height: layout.height,
+              }}
+            >
+              <PhotoItem
+                photo={photo}
+                index={actualIndex}
+                hoveredId={hoveredId}
+                onHoverStart={() => handleHoverStart(photo.id)}
+                onHoverEnd={handleHoverEnd}
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -755,12 +805,13 @@ const PhotoItem = memo(
       [index]
     );
 
-    // 缓存样式
+    // 瀑布流样式 - 不需要固定宽高比
     const containerStyle = useMemo(
       () => ({
-        aspectRatio: `${photo.width} / ${photo.height}`,
+        width: '100%',
+        height: '100%',
       }),
-      [photo.width, photo.height]
+      []
     );
 
     // 缓存悬停状态
@@ -792,7 +843,7 @@ const PhotoItem = memo(
         {...animationConfig}
         onHoverStart={onHoverStart}
         onHoverEnd={onHoverEnd}
-        className="relative overflow-hidden rounded-lg cursor-pointer group photo-item"
+        className="relative overflow-hidden cursor-pointer group photo-item"
         style={{
           ...containerStyle,
           boxShadow: isHovered
@@ -896,57 +947,11 @@ const PhotoItem = memo(
 
 export default () => {
   const [photos] = useState<Photo[]>(photoList);
-  const [performanceStats, setPerformanceStats] = useState({
-    domNodes: 0,
-    renderTime: 0,
-    memoryUsage: 0,
-  });
-
-  // 性能监控
-  useEffect(() => {
-    if (process.env.NODE_ENV === 'development') {
-      const updateStats = () => {
-        setPerformanceStats({
-          domNodes: document.querySelectorAll('*').length,
-          renderTime: performance.now(),
-          memoryUsage: (performance as any).memory?.usedJSHeapSize || 0,
-        });
-      };
-
-      const observer = new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
-          if (entry.entryType === 'measure') {
-            console.log(`Performance: ${entry.name} took ${entry.duration}ms`);
-          }
-        }
-      });
-      observer.observe({ entryTypes: ['measure'] });
-
-      // 定期更新性能统计
-      const interval = setInterval(updateStats, 1000);
-
-      return () => {
-        observer.disconnect();
-        clearInterval(interval);
-      };
-    }
-  }, []);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
       {/* 照片墙 */}
       <VirtualizedPhotoGrid photos={photos} />
-
-      {/* 开发环境下的性能信息 */}
-      {process.env.NODE_ENV === 'development' && (
-        <div className="fixed top-4 right-4 bg-black/80 text-white text-xs p-3 rounded backdrop-blur-sm z-50 font-mono">
-          <div className="font-bold mb-2">性能监控</div>
-          <div>总图片数: {photos.length}</div>
-          <div>DOM节点: {performanceStats.domNodes}</div>
-          <div>内存使用: {Math.round(performanceStats.memoryUsage / 1024 / 1024)}MB</div>
-          <div>渲染时间: {Math.round(performanceStats.renderTime)}ms</div>
-        </div>
-      )}
     </div>
   );
 };
