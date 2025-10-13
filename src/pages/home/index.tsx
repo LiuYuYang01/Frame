@@ -1,5 +1,6 @@
 import { useState, useRef, useMemo, useCallback, memo, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { Drawer, DrawerContent, DrawerHeader, DrawerBody } from '@heroui/react';
 
 interface Photo {
   id: number;
@@ -25,17 +26,6 @@ const photoList: Photo[] = [
     size: '8.4MB',
     date: '2024-03-15',
     tags: ['湖州', '龙之梦太湖古镇', '俄罗斯冰秀'],
-  },
-  {
-    id: 2,
-    src: 'https://images.unsplash.com/photo-1682687982501-1e58ab814714',
-    width: 500,
-    height: 700,
-    title: 'IMG_2851',
-    format: 'JPG',
-    size: '6.2MB',
-    date: '2024-03-16',
-    tags: ['上海', '外滩', '夜景'],
   },
   {
     id: 3,
@@ -69,39 +59,6 @@ const photoList: Photo[] = [
     size: '9.3MB',
     date: '2024-03-19',
     tags: ['成都', '宽窄巷子', '美食'],
-  },
-  {
-    id: 6,
-    src: 'https://images.unsplash.com/photo-1682686581556-35c5e0c696c5',
-    width: 600,
-    height: 800,
-    title: 'DSC_4789',
-    format: 'JPG',
-    size: '10.5MB',
-    date: '2024-03-20',
-    tags: ['西安', '大雁塔', '夜景'],
-  },
-  {
-    id: 7,
-    src: 'https://images.unsplash.com/photo-1682686581363-0e9c8b0f5e5f',
-    width: 420,
-    height: 630,
-    title: 'DSCF6234',
-    format: 'RAW',
-    size: '28.7MB',
-    date: '2024-03-21',
-    tags: ['苏州', '园林', '古典'],
-  },
-  {
-    id: 8,
-    src: 'https://images.unsplash.com/photo-1682687220198-88e9bdfc6040',
-    width: 520,
-    height: 680,
-    title: 'IMG_7892',
-    format: 'JPG',
-    size: '5.6MB',
-    date: '2024-03-22',
-    tags: ['南京', '秦淮河', '灯会'],
   },
   {
     id: 9,
@@ -179,391 +136,6 @@ const photoList: Photo[] = [
     size: '9.2MB',
     date: '2024-03-29',
     tags: ['哈尔滨', '冰雪大世界', '冰雕'],
-  },
-  {
-    id: 16,
-    src: 'https://images.unsplash.com/photo-1682687218795-cc47690a0c1c',
-    width: 475,
-    height: 713,
-    title: 'DSCF2345',
-    format: 'JPG',
-    size: '7.7MB',
-    date: '2024-03-30',
-    tags: ['长沙', '橘子洲', '烟花'],
-  },
-  {
-    id: 17,
-    src: 'https://images.unsplash.com/photo-1682687220849-3fc0a87079f7',
-    width: 530,
-    height: 795,
-    title: 'IMG_8901',
-    format: 'RAW',
-    size: '29.8MB',
-    date: '2024-04-01',
-    tags: ['武汉', '黄鹤楼', '古迹'],
-  },
-  {
-    id: 18,
-    src: 'https://images.unsplash.com/photo-1682687220866-c856f566cd2b',
-    width: 445,
-    height: 668,
-    title: 'DSC_1234',
-    format: 'JPG',
-    size: '6.5MB',
-    date: '2024-04-02',
-    tags: ['郑州', '二七塔', '地标'],
-  },
-  {
-    id: 19,
-    src: 'https://images.unsplash.com/photo-1682687221456-e4e4f7e00e25',
-    width: 600,
-    height: 750,
-    title: 'DSCF9876',
-    format: 'JPG',
-    size: '10.1MB',
-    date: '2024-04-03',
-    tags: ['济南', '大明湖', '荷花'],
-  },
-  {
-    id: 20,
-    src: 'https://images.unsplash.com/photo-1682687221640-1e2215ae8d04',
-    width: 485,
-    height: 728,
-    title: 'IMG_3456',
-    format: 'JPG',
-    size: '8.3MB',
-    date: '2024-04-04',
-    tags: ['石家庄', '赵州桥', '历史'],
-  },
-  {
-    id: 21,
-    src: 'https://images.unsplash.com/photo-1682687220874-2191a22d2b22',
-    width: 515,
-    height: 773,
-    title: 'DSC_5432',
-    format: 'JPG',
-    size: '7.9MB',
-    date: '2024-04-05',
-    tags: ['天津', '意式风情街', '建筑'],
-  },
-  {
-    id: 22,
-    src: 'https://images.unsplash.com/photo-1682687218942-e15f5031641c',
-    width: 470,
-    height: 705,
-    title: 'DSCF7654',
-    format: 'RAW',
-    size: '31.2MB',
-    date: '2024-04-06',
-    tags: ['南昌', '滕王阁', '日落'],
-  },
-  {
-    id: 23,
-    src: 'https://images.unsplash.com/photo-1682687220989-cbbb30dd230c',
-    width: 540,
-    height: 810,
-    title: 'IMG_6789',
-    format: 'JPG',
-    size: '9.6MB',
-    date: '2024-04-07',
-    tags: ['福州', '三坊七巷', '古街'],
-  },
-  {
-    id: 24,
-    src: 'https://images.unsplash.com/photo-1682687220566-5599f8601a40',
-    width: 455,
-    height: 683,
-    title: 'DSC_8765',
-    format: 'JPG',
-    size: '7.1MB',
-    date: '2024-04-08',
-    tags: ['合肥', '逍遥津', '公园'],
-  },
-  {
-    id: 25,
-    src: 'https://images.unsplash.com/photo-1682687220305-ce6930aa4e75',
-    width: 590,
-    height: 738,
-    title: 'DSCF3210',
-    format: 'JPG',
-    size: '8.8MB',
-    date: '2024-04-09',
-    tags: ['南宁', '青秀山', '自然'],
-  },
-  {
-    id: 26,
-    src: 'https://images.unsplash.com/photo-1682687218792-5d7a4c035a90',
-    width: 425,
-    height: 638,
-    title: 'IMG_9012',
-    format: 'JPG',
-    size: '6.4MB',
-    date: '2024-04-10',
-    tags: ['昆明', '滇池', '海鸥'],
-  },
-  {
-    id: 27,
-    src: 'https://images.unsplash.com/photo-1682687220849-f6d0e8c7c63b',
-    width: 505,
-    height: 758,
-    title: 'DSC_2109',
-    format: 'RAW',
-    size: '27.5MB',
-    date: '2024-04-11',
-    tags: ['贵阳', '黔灵山', '猕猴'],
-  },
-  {
-    id: 28,
-    src: 'https://images.unsplash.com/photo-1682687221251-dd32bad5c8e4',
-    width: 570,
-    height: 712,
-    title: 'DSCF4321',
-    format: 'JPG',
-    size: '9.5MB',
-    date: '2024-04-12',
-    tags: ['拉萨', '布达拉宫', '信仰'],
-  },
-  {
-    id: 29,
-    src: 'https://images.unsplash.com/photo-1682687220573-bc26b0b7f953',
-    width: 435,
-    height: 653,
-    title: 'IMG_5431',
-    format: 'JPG',
-    size: '7.3MB',
-    date: '2024-04-13',
-    tags: ['兰州', '黄河', '夜景'],
-  },
-  {
-    id: 30,
-    src: 'https://images.unsplash.com/photo-1682687220161-9e63e4e59a78',
-    width: 495,
-    height: 743,
-    title: 'DSC_6543',
-    format: 'JPG',
-    size: '8.1MB',
-    date: '2024-04-14',
-    tags: ['西宁', '塔尔寺', '宗教'],
-  },
-  {
-    id: 31,
-    src: 'https://images.unsplash.com/photo-1682687220922-fe0b8a8c78a1',
-    width: 550,
-    height: 825,
-    title: 'DSCF8901',
-    format: 'JPG',
-    size: '10.2MB',
-    date: '2024-04-15',
-    tags: ['银川', '沙湖', '湿地'],
-  },
-  {
-    id: 32,
-    src: 'https://images.unsplash.com/photo-1682687218984-c5c42aa1e2fd',
-    width: 460,
-    height: 690,
-    title: 'IMG_7654',
-    format: 'RAW',
-    size: '30.1MB',
-    date: '2024-04-16',
-    tags: ['呼和浩特', '大召寺', '古建'],
-  },
-  {
-    id: 33,
-    src: 'https://images.unsplash.com/photo-1682687220730-6d2d2e1c76b9',
-    width: 520,
-    height: 780,
-    title: 'DSC_3210',
-    format: 'JPG',
-    size: '8.7MB',
-    date: '2024-04-17',
-    tags: ['乌鲁木齐', '天山', '雪景'],
-  },
-  {
-    id: 34,
-    src: 'https://images.unsplash.com/photo-1682687220951-8a45e8d81e2b',
-    width: 480,
-    height: 720,
-    title: 'DSCF5678',
-    format: 'JPG',
-    size: '7.6MB',
-    date: '2024-04-18',
-    tags: ['海口', '骑楼老街', '南洋'],
-  },
-  {
-    id: 35,
-    src: 'https://images.unsplash.com/photo-1682687218258-5e6df32f6a6d',
-    width: 575,
-    height: 719,
-    title: 'IMG_8765',
-    format: 'JPG',
-    size: '9.8MB',
-    date: '2024-04-19',
-    tags: ['三亚', '亚龙湾', '海滩'],
-  },
-  {
-    id: 36,
-    src: 'https://images.unsplash.com/photo-1682687221456-2e33f2f84a9b',
-    width: 445,
-    height: 668,
-    title: 'DSC_9876',
-    format: 'JPG',
-    size: '6.9MB',
-    date: '2024-04-20',
-    tags: ['桂林', '漓江', '山水'],
-  },
-  {
-    id: 37,
-    src: 'https://images.unsplash.com/photo-1682687220769-a1e6da3e8578',
-    width: 510,
-    height: 765,
-    title: 'DSCF1234',
-    format: 'RAW',
-    size: '28.3MB',
-    date: '2024-04-21',
-    tags: ['丽江', '古城', '纳西'],
-  },
-  {
-    id: 38,
-    src: 'https://images.unsplash.com/photo-1682687220029-7e4f27b7b1dc',
-    width: 530,
-    height: 795,
-    title: 'IMG_2345',
-    format: 'JPG',
-    size: '9.1MB',
-    date: '2024-04-22',
-    tags: ['大理', '洱海', '日出'],
-  },
-  {
-    id: 39,
-    src: 'https://images.unsplash.com/photo-1682687218782-6d5c6f1c72e9',
-    width: 465,
-    height: 698,
-    title: 'DSC_4567',
-    format: 'JPG',
-    size: '7.4MB',
-    date: '2024-04-23',
-    tags: ['张家界', '天门山', '玻璃栈道'],
-  },
-  {
-    id: 40,
-    src: 'https://images.unsplash.com/photo-1682687220947-4e6e6d29a39f',
-    width: 585,
-    height: 731,
-    title: 'DSCF6789',
-    format: 'JPG',
-    size: '10.4MB',
-    date: '2024-04-24',
-    tags: ['黄山', '云海', '奇松'],
-  },
-  {
-    id: 41,
-    src: 'https://images.unsplash.com/photo-1682687221648-4c2c4e8e7f3b',
-    width: 420,
-    height: 630,
-    title: 'IMG_5678',
-    format: 'JPG',
-    size: '6.7MB',
-    date: '2024-04-25',
-    tags: ['泰山', '日出', '登顶'],
-  },
-  {
-    id: 42,
-    src: 'https://images.unsplash.com/photo-1682687220083-8a6a8e7e7c9d',
-    width: 500,
-    height: 750,
-    title: 'DSC_7890',
-    format: 'RAW',
-    size: '33.6MB',
-    date: '2024-04-26',
-    tags: ['华山', '险峻', '登山'],
-  },
-  {
-    id: 43,
-    src: 'https://images.unsplash.com/photo-1682687220625-e0c69e6e3a0c',
-    width: 555,
-    height: 694,
-    title: 'DSCF8901',
-    format: 'JPG',
-    size: '8.6MB',
-    date: '2024-04-27',
-    tags: ['峨眉山', '佛教', '金顶'],
-  },
-  {
-    id: 44,
-    src: 'https://images.unsplash.com/photo-1682687218637-9c7c7e2e1e8f',
-    width: 475,
-    height: 713,
-    title: 'IMG_9012',
-    format: 'JPG',
-    size: '7.8MB',
-    date: '2024-04-28',
-    tags: ['九寨沟', '彩池', '自然'],
-  },
-  {
-    id: 45,
-    src: 'https://images.unsplash.com/photo-1682687220156-6d2e8f2e8c1a',
-    width: 490,
-    height: 735,
-    title: 'DSC_1235',
-    format: 'JPG',
-    size: '9.3MB',
-    date: '2024-04-29',
-    tags: ['稻城亚丁', '雪山', '藏区'],
-  },
-  {
-    id: 46,
-    src: 'https://images.unsplash.com/photo-1682687218053-8f6b7e6d8e2b',
-    width: 545,
-    height: 818,
-    title: 'DSCF2468',
-    format: 'JPG',
-    size: '10.7MB',
-    date: '2024-04-30',
-    tags: ['婺源', '油菜花', '春天'],
-  },
-  {
-    id: 47,
-    src: 'https://images.unsplash.com/photo-1682687220391-e8c7e8e8e8e8',
-    width: 430,
-    height: 645,
-    title: 'IMG_3579',
-    format: 'RAW',
-    size: '29.2MB',
-    date: '2024-05-01',
-    tags: ['凤凰古城', '吊脚楼', '夜景'],
-  },
-  {
-    id: 48,
-    src: 'https://images.unsplash.com/photo-1682687220784-7c8e8e8e8e8e',
-    width: 565,
-    height: 706,
-    title: 'DSC_4680',
-    format: 'JPG',
-    size: '8.9MB',
-    date: '2024-05-02',
-    tags: ['周庄', '水乡', '古镇'],
-  },
-  {
-    id: 49,
-    src: 'https://images.unsplash.com/photo-1682687221032-c8b9a7e7e7e7',
-    width: 450,
-    height: 675,
-    title: 'DSCF5791',
-    format: 'JPG',
-    size: '7.5MB',
-    date: '2024-05-03',
-    tags: ['乌镇', '互联网大会', '江南'],
-  },
-  {
-    id: 50,
-    src: 'https://images.unsplash.com/photo-1682687220298-4e8e8e8e8e8e',
-    width: 520,
-    height: 780,
-    title: 'IMG_6802',
-    format: 'JPG',
-    size: '9.7MB',
-    date: '2024-05-04',
-    tags: ['敦煌', '莫高窟', '壁画'],
   },
 ];
 
@@ -962,127 +534,132 @@ const PhotoItem = memo(
 const PhotoInfoPanel = memo(
   ({
     photo,
-    isVisible,
-    onClose,
+    isOpen,
+    onOpenChange,
     allPhotos,
     onPrevious,
     onNext,
   }: {
     photo: Photo | null;
-    isVisible: boolean;
-    onClose: () => void;
+    isOpen: boolean;
+    onOpenChange: (isOpen: boolean) => void;
     allPhotos: Photo[];
     onPrevious: () => void;
     onNext: () => void;
   }) => {
-    if (!photo || !isVisible) return null;
+    if (!photo) return null;
 
     const currentIndex = allPhotos.findIndex((p) => p.id === photo.id);
     const hasPrevious = currentIndex > 0;
     const hasNext = currentIndex < allPhotos.length - 1;
 
     return (
-      <motion.div
-        initial={{ x: 400, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        exit={{ x: 400, opacity: 0 }}
-        transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
-        className="fixed top-0 right-0 w-96 h-full bg-gray-900/80 backdrop-blur-md border-l border-gray-700 z-50 overflow-y-auto"
-      >
-        <div className="p-6">
-          {/* 关闭按钮 */}
-          <button onClick={onClose} className="absolute top-1.5 right-1 text-gray-400 hover:text-blue-500 transition-colors cursor-pointer">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-
-          {/* 图片预览 */}
-          <div className="group mb-6 mt-2.5 relative">
-            <img src={photo.src} alt={photo.title} className="w-full h-64 object-cover rounded-lg" />
-
-            {/* 左右切换按钮 */}
-            <div className="group-hover:opacity-100 opacity-0 absolute inset-y-0 left-0 right-0 flex items-center justify-between px-2 transition-opacity">
-              <button
-                onClick={onPrevious}
-                disabled={!hasPrevious}
-                className={`p-2 rounded-full transition-all cursor-pointer ${
-                  hasPrevious
-                    ? 'bg-black/50 hover:bg-black/70 text-white'
-                    : 'bg-black/20 text-gray-500 cursor-not-allowed'
-                }`}
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-              </button>
-
-              <button
-                onClick={onNext}
-                disabled={!hasNext}
-                className={`p-2 rounded-full transition-all cursor-pointer ${
-                  hasNext ? 'bg-black/50 hover:bg-black/70 text-white' : 'bg-black/20 text-gray-500 cursor-not-allowed'
-                }`}
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
-            </div>
-
-            {/* 图片计数器 */}
-            <div className="absolute top-2 left-2 bg-black/50 text-white px-2 py-1 rounded text-sm">
-              {currentIndex + 1} / {allPhotos.length}
-            </div>
-          </div>
-
-          {/* 基本信息 */}
-          <div className="space-y-4">
-            <div>
-              <h2 className="text-2xl font-bold text-white mb-2">{photo.title}</h2>
-              <p className="text-gray-300 text-sm">
-                {photo.format} • {photo.width} × {photo.height} • {photo.size}
-              </p>
-            </div>
-
-            {/* 拍摄日期 */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">拍摄日期</h3>
-              <p className="text-white">{photo.date}</p>
-            </div>
-
-            {/* 标签 */}
-            {photo.tags && photo.tags.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">标签</h3>
-                <div className="flex flex-wrap gap-2">
-                  {photo.tags.map((tag, index) => (
-                    <span
-                      key={index}
-                      className="text-white text-xs bg-white/30 backdrop-blur-md px-3 py-1.5 rounded-full font-medium"
-                    >
-                      {tag}
-                    </span>
-                  ))}
+      <Drawer isOpen={isOpen} placement="right" onOpenChange={onOpenChange} hideCloseButton size="md">
+        <DrawerContent className="bg-gray-900/85 backdrop-blur-md border-l border-gray-700">
+          {(onClose) => (
+            <>
+              <DrawerHeader className="flex flex-col gap-1 px-6 pt-6 pb-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-2xl font-bold text-white">{photo.title}</h2>
+                  <button
+                    onClick={onClose}
+                    className="p-[2px] rounded-sm text-gray-400 hover:text-blue-500 hover:bg-[#414851] transition-colors cursor-pointer"
+                  >
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
                 </div>
-              </div>
-            )}
-
-            {/* 图片链接 */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">图片链接</h3>
-              <div className="bg-gray-800 p-3 rounded-lg">
-                <p
-                  className="text-gray-300 text-xs hover:text-blue-500 cursor-pointer break-all transition-colors duration-200"
-                  onClick={() => window.open(photo.src, '_blank')}
-                >
-                  {photo.src}
+                <p className="text-gray-300 text-sm">
+                  {photo.format} • {photo.width} × {photo.height} • {photo.size}
                 </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </motion.div>
+              </DrawerHeader>
+
+              <DrawerBody className="px-6 pb-6">
+                {/* 图片预览 */}
+                <div className="group mb-6 relative">
+                  <img src={photo.src} alt={photo.title} className="w-full h-64 object-cover rounded-lg" />
+
+                  {/* 左右切换按钮 */}
+                  <div className="group-hover:opacity-100 opacity-0 absolute inset-y-0 left-0 right-0 flex items-center justify-between px-2 transition-opacity">
+                    <button
+                      onClick={onPrevious}
+                      disabled={!hasPrevious}
+                      className={`p-2 rounded-full transition-all cursor-pointer ${
+                        hasPrevious
+                          ? 'bg-black/50 hover:bg-black/70 text-white'
+                          : 'bg-black/20 text-gray-500 cursor-not-allowed'
+                      }`}
+                    >
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                      </svg>
+                    </button>
+
+                    <button
+                      onClick={onNext}
+                      disabled={!hasNext}
+                      className={`p-2 rounded-full transition-all cursor-pointer ${
+                        hasNext
+                          ? 'bg-black/50 hover:bg-black/70 text-white'
+                          : 'bg-black/20 text-gray-500 cursor-not-allowed'
+                      }`}
+                    >
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  {/* 图片计数器 */}
+                  <div className="absolute top-2 left-2 bg-black/50 text-white px-2 py-1 rounded text-sm">
+                    {currentIndex + 1} / {allPhotos.length}
+                  </div>
+                </div>
+
+                {/* 基本信息 */}
+                <div className="space-y-4">
+                  {/* 拍摄日期 */}
+                  <div>
+                    <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">拍摄日期</h3>
+                    <p className="text-white">{photo.date}</p>
+                  </div>
+
+                  {/* 标签 */}
+                  {photo.tags && photo.tags.length > 0 && (
+                    <div>
+                      <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">标签</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {photo.tags.map((tag, index) => (
+                          <span
+                            key={index}
+                            className="text-white text-xs bg-white/30 backdrop-blur-md px-3 py-1.5 rounded-full font-medium"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 图片链接 */}
+                  <div>
+                    <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">图片链接</h3>
+                    <div className="bg-gray-800 p-3 rounded-lg">
+                      <p
+                        className="text-gray-300 text-xs hover:text-blue-500 cursor-pointer break-all transition-colors duration-200"
+                        onClick={() => window.open(photo.src, '_blank')}
+                      >
+                        {photo.src}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </DrawerBody>
+            </>
+          )}
+        </DrawerContent>
+      </Drawer>
     );
   }
 );
@@ -1090,12 +667,12 @@ const PhotoInfoPanel = memo(
 export default () => {
   const [photos] = useState<Photo[]>(photoList);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
-  const [isPanelVisible, setIsPanelVisible] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   // 处理图片点击
   const handlePhotoClick = useCallback((photo: Photo) => {
     setSelectedPhoto(photo);
-    setIsPanelVisible(true);
+    setIsDrawerOpen(true);
   }, []);
 
   // 切换到上一张图片
@@ -1116,18 +693,20 @@ export default () => {
     }
   }, [selectedPhoto, photos]);
 
-  // 关闭面板
-  const handleClosePanel = useCallback(() => {
-    setIsPanelVisible(false);
-    setTimeout(() => {
-      setSelectedPhoto(null);
-    }, 300); // 等待动画完成
+  // 处理抽屉状态变化
+  const handleDrawerChange = useCallback((isOpen: boolean) => {
+    setIsDrawerOpen(isOpen);
+    if (!isOpen) {
+      setTimeout(() => {
+        setSelectedPhoto(null);
+      }, 300); // 等待动画完成
+    }
   }, []);
 
   // 键盘快捷键支持
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isPanelVisible) return;
+      if (!isDrawerOpen) return;
 
       switch (e.key) {
         case 'ArrowLeft':
@@ -1140,14 +719,14 @@ export default () => {
           break;
         case 'Escape':
           e.preventDefault();
-          handleClosePanel();
+          setIsDrawerOpen(false);
           break;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPanelVisible, handlePrevious, handleNext, handleClosePanel]);
+  }, [isDrawerOpen, handlePrevious, handleNext]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
@@ -1157,8 +736,8 @@ export default () => {
       {/* 图片信息面板 */}
       <PhotoInfoPanel
         photo={selectedPhoto}
-        isVisible={isPanelVisible}
-        onClose={handleClosePanel}
+        isOpen={isDrawerOpen}
+        onOpenChange={handleDrawerChange}
         allPhotos={photos}
         onPrevious={handlePrevious}
         onNext={handleNext}
