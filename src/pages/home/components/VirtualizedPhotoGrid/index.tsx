@@ -1,5 +1,4 @@
 import { useState, useRef, useMemo, useCallback, memo, useEffect } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Photo } from '@/types/app/home';
 import { PhotoItem } from '../PhotoItem';
 
@@ -15,10 +14,12 @@ interface MasonryLayout {
   width: number;
 }
 
-// 虚拟滚动组件 - 使用 @tanstack/react-virtual 优化
+// 瀑布流照片网格组件 - 基于滚动位置的虚拟滚动
 export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedPhotoGridProps) => {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const parentRef = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [containerHeight, setContainerHeight] = useState(0);
 
   // 瀑布流配置
   const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
@@ -46,10 +47,27 @@ export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedP
   useEffect(() => {
     const handleResize = () => {
       setWindowWidth(window.innerWidth);
+      if (parentRef.current) {
+        setContainerHeight(parentRef.current.clientHeight);
+      }
     };
 
+    handleResize(); // 初始化
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // 监听滚动事件
+  useEffect(() => {
+    const container = parentRef.current;
+    if (!container) return;
+
+    const handleScroll = () => {
+      setScrollTop(container.scrollTop);
+    };
+
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => container.removeEventListener('scroll', handleScroll);
   }, []);
 
   // 预计算所有图片的瀑布流布局
@@ -86,21 +104,25 @@ export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedP
     };
   }, [photos, masonryConfig]);
 
-  // 使用 @tanstack/react-virtual 创建虚拟滚动器
-  const virtualizer = useVirtualizer({
-    count: photos.length,
-    getScrollElement: () => parentRef.current,
-    estimateSize: useCallback((index: number) => masonryLayout.items[index]?.height || 300, [masonryLayout]),
-    overscan: 5, // 预渲染5个项目
-    // 自定义测量逻辑
-    measureElement:
-      typeof window !== 'undefined' && navigator.userAgent.indexOf('Firefox') === -1
-        ? (element) => element.getBoundingClientRect().height
-        : undefined,
-  });
+  // 计算可见的图片索引范围
+  const visibleRange = useMemo(() => {
+    const overscan = 500; // 上下各预渲染 500px
+    const visibleTop = Math.max(0, scrollTop - overscan);
+    const visibleBottom = scrollTop + containerHeight + overscan;
 
-  // 获取虚拟项目
-  const virtualItems = virtualizer.getVirtualItems();
+    const visibleIndices: number[] = [];
+    masonryLayout.items.forEach((layout, index) => {
+      const itemTop = layout.top;
+      const itemBottom = layout.top + layout.height;
+
+      // 判断是否在可视范围内
+      if (itemBottom >= visibleTop && itemTop <= visibleBottom) {
+        visibleIndices.push(index);
+      }
+    });
+
+    return visibleIndices;
+  }, [scrollTop, containerHeight, masonryLayout]);
 
   // 优化hover处理
   const handleHoverStart = useCallback((id: number) => {
@@ -120,17 +142,15 @@ export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedP
           position: 'relative',
         }}
       >
-        {virtualItems.map((virtualItem) => {
-          const photo = photos[virtualItem.index];
-          const layout = masonryLayout.items[virtualItem.index];
+        {visibleRange.map((index) => {
+          const photo = photos[index];
+          const layout = masonryLayout.items[index];
 
           if (!layout || !photo) return null;
 
           return (
             <div
               key={photo.id}
-              data-index={virtualItem.index}
-              ref={virtualizer.measureElement}
               style={{
                 position: 'absolute',
                 top: 0,
@@ -142,7 +162,7 @@ export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedP
             >
               <PhotoItem
                 photo={photo}
-                index={virtualItem.index}
+                index={index}
                 hoveredId={hoveredId}
                 onHoverStart={() => handleHoverStart(photo.id)}
                 onHoverEnd={handleHoverEnd}
