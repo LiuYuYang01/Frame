@@ -12,6 +12,7 @@
   "dependencies": {
     "@heroui/react": "^2.8.2",
     "@tailwindcss/vite": "^4.1.11",
+    "@tanstack/react-virtual": "^3.13.12",
     "@types/node": "^24.1.0",
     "axios": "^1.11.0",
     "framer-motion": "^12.23.12",

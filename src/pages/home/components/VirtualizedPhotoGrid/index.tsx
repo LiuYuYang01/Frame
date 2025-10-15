@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useCallback, memo, useEffect } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Photo } from '@/types/app/home';
 import { PhotoItem } from '../PhotoItem';
 
@@ -7,21 +8,24 @@ interface VirtualizedPhotoGridProps {
   onPhotoClick: (photo: Photo) => void;
 }
 
-// 虚拟滚动组件
+interface MasonryLayout {
+  top: number;
+  left: number;
+  height: number;
+  width: number;
+}
+
+// 虚拟滚动组件 - 使用 @tanstack/react-virtual 优化
 export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedPhotoGridProps) => {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [visibleRange, setVisibleRange] = useState({ start: 0, end: 20 });
-  const scrollTimeoutRef = useRef<number | null>(null);
-  const lastScrollTopRef = useRef(0);
-  const lastVisibleRangeRef = useRef({ start: 0, end: 20 });
+  const parentRef = useRef<HTMLDivElement>(null);
 
   // 瀑布流配置
   const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
 
   const masonryConfig = useMemo(() => {
     const minColumnWidth = 270; // 最小列宽
-    const gap = 4; // 减小间隙
+    const gap = 4; // 间隙
     const containerWidth = windowWidth;
 
     // 根据最小列宽计算能放下的列数，移动端至少 2 列
@@ -48,28 +52,13 @@ export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedP
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // 获取可见的图片 - 添加预加载范围
-  const visiblePhotos = useMemo(() => {
-    const buffer = 5; // 预加载缓冲区
-    const start = Math.max(0, visibleRange.start - buffer);
-    const end = Math.min(photos.length, visibleRange.end + buffer);
-    return photos.slice(start, end);
-  }, [photos, visibleRange]);
-
-  // 瀑布流布局计算
-  const [masonryLayout, setMasonryLayout] = useState<Array<{ top: number; left: number; height: number }>>([]);
-  const [containerHeight, setContainerHeight] = useState(0);
-
-  useEffect(() => {
-    if (visiblePhotos.length === 0) return;
-
+  // 预计算所有图片的瀑布流布局
+  const masonryLayout = useMemo(() => {
     const { columns, itemWidth, gap } = masonryConfig;
     const columnHeights = new Array(columns).fill(0);
-    const layout: Array<{ top: number; left: number; height: number }> = [];
+    const layout: MasonryLayout[] = [];
 
-    // 计算所有可见图片的布局
-    visiblePhotos.forEach((photo, index) => {
-      const actualIndex = visibleRange.start + index;
+    photos.forEach((photo) => {
       const aspectRatio = photo.height / photo.width;
       const itemHeight = itemWidth * aspectRatio;
 
@@ -80,73 +69,38 @@ export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedP
       const left = shortestColumnIndex * (itemWidth + gap);
       const top = columnHeights[shortestColumnIndex];
 
-      layout[actualIndex] = { top, left, height: itemHeight };
+      layout.push({
+        top,
+        left,
+        height: itemHeight,
+        width: itemWidth,
+      });
 
       // 更新列高度
       columnHeights[shortestColumnIndex] += itemHeight + gap;
     });
 
-    setMasonryLayout((prev) => {
-      const newLayout = [...prev];
-      layout.forEach((item, index) => {
-        if (item) newLayout[index] = item;
-      });
-      return newLayout;
-    });
-
-    setContainerHeight(Math.max(...columnHeights));
-  }, [visiblePhotos, visibleRange, masonryConfig]);
-
-  // 优化的滚动处理 - 使用 RAF 和更智能的更新策略
-  const handleScroll = useCallback(
-    (e: React.UIEvent<HTMLDivElement>) => {
-      const scrollTop = e.currentTarget.scrollTop;
-
-      // 如果滚动距离变化很小，跳过更新
-      if (Math.abs(scrollTop - lastScrollTopRef.current) < 10) {
-        return;
-      }
-
-      lastScrollTopRef.current = scrollTop;
-
-      if (scrollTimeoutRef.current) {
-        cancelAnimationFrame(scrollTimeoutRef.current);
-      }
-
-      scrollTimeoutRef.current = requestAnimationFrame(() => {
-        const viewportHeight = e.currentTarget.clientHeight;
-        const buffer = 200; // 缓冲区
-
-        // 简单的范围计算，基于滚动位置
-        const start = Math.max(0, Math.floor(scrollTop / 300) * masonryConfig.columns - buffer / 300);
-        const end = Math.min(
-          photos.length,
-          Math.ceil((scrollTop + viewportHeight) / 300) * masonryConfig.columns + buffer / 300
-        );
-
-        const newRange = { start, end };
-
-        // 只有当范围真正改变时才更新状态
-        if (newRange.start !== lastVisibleRangeRef.current.start || newRange.end !== lastVisibleRangeRef.current.end) {
-          lastVisibleRangeRef.current = newRange;
-          setVisibleRange(newRange);
-        }
-      });
-    },
-    [masonryConfig, photos.length]
-  );
-
-  // 预加载图片
-  useEffect(() => {
-    const preloadImages = () => {
-      visiblePhotos.forEach((photo) => {
-        const img = new Image();
-        img.src = photo.src;
-      });
+    return {
+      items: layout,
+      totalHeight: Math.max(...columnHeights),
     };
+  }, [photos, masonryConfig]);
 
-    preloadImages();
-  }, [visiblePhotos]);
+  // 使用 @tanstack/react-virtual 创建虚拟滚动器
+  const virtualizer = useVirtualizer({
+    count: photos.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: useCallback((index: number) => masonryLayout.items[index]?.height || 300, [masonryLayout]),
+    overscan: 5, // 预渲染5个项目
+    // 自定义测量逻辑
+    measureElement:
+      typeof window !== 'undefined' && navigator.userAgent.indexOf('Firefox') === -1
+        ? (element) => element.getBoundingClientRect().height
+        : undefined,
+  });
+
+  // 获取虚拟项目
+  const virtualItems = virtualizer.getVirtualItems();
 
   // 优化hover处理
   const handleHoverStart = useCallback((id: number) => {
@@ -158,32 +112,37 @@ export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedP
   }, []);
 
   return (
-    <div
-      ref={containerRef}
-      className="w-full h-screen py-1 overflow-auto virtual-scroll-container"
-      onScroll={handleScroll}
-    >
-      <div style={{ height: containerHeight, position: 'relative' }}>
-        {visiblePhotos.map((photo, index) => {
-          const actualIndex = visibleRange.start + index;
-          const layout = masonryLayout[actualIndex];
+    <div ref={parentRef} className="w-full h-screen py-1 overflow-auto virtual-scroll-container">
+      <div
+        style={{
+          height: `${masonryLayout.totalHeight}px`,
+          width: '100%',
+          position: 'relative',
+        }}
+      >
+        {virtualItems.map((virtualItem) => {
+          const photo = photos[virtualItem.index];
+          const layout = masonryLayout.items[virtualItem.index];
 
-          if (!layout) return null;
+          if (!layout || !photo) return null;
 
           return (
             <div
               key={photo.id}
+              data-index={virtualItem.index}
+              ref={virtualizer.measureElement}
               style={{
                 position: 'absolute',
-                top: layout.top,
-                left: layout.left,
-                width: masonryConfig.itemWidth,
-                height: layout.height,
+                top: 0,
+                left: 0,
+                transform: `translateX(${layout.left}px) translateY(${layout.top}px)`,
+                width: `${layout.width}px`,
+                height: `${layout.height}px`,
               }}
             >
               <PhotoItem
                 photo={photo}
-                index={actualIndex}
+                index={virtualItem.index}
                 hoveredId={hoveredId}
                 onHoverStart={() => handleHoverStart(photo.id)}
                 onHoverEnd={handleHoverEnd}
