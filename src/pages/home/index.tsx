@@ -1,13 +1,71 @@
 import { useState, useCallback, useEffect } from 'react';
 import type { Photo } from '@/types/app/home';
-import { photoList } from './data';
+import type { Cate } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from './components/VirtualizedPhotoGrid';
 import { PhotoInfoPanel } from './components/PhotoInfoPanel';
+import { AlbumGrid } from './components/AlbumGrid';
+import { getAlbumCatePagingAPI, getImagesByAlbumIdAPI } from '@/api/album';
+import { mapApiPhotosWithDimensions } from '@/utils/photoMapper';
+import { motion } from 'framer-motion';
 
 export default () => {
-  const [photos] = useState<Photo[]>(photoList);
+  const [albums, setAlbums] = useState<Cate[]>([]);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [selectedAlbum, setSelectedAlbum] = useState<Cate | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // 获取相册列表
+  const getAlbumList = async () => {
+    try {
+      setIsLoading(true);
+      const { data } = await getAlbumCatePagingAPI(1, 100);
+      console.log('相册列表:', data.result);
+      setAlbums(data.result || []);
+    } catch (error) {
+      console.error('获取相册列表失败:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 获取指定相册的照片
+  const getAlbumPhotos = async (albumId: number) => {
+    try {
+      setIsLoading(true);
+      const { data } = await getImagesByAlbumIdAPI(albumId, 1, 100);
+      console.log('相册照片:', data.result);
+
+      // 将API返回的照片转换为展示格式，并加载真实尺寸
+      const displayPhotos = await mapApiPhotosWithDimensions(data.result || []);
+      setPhotos(displayPhotos);
+    } catch (error) {
+      console.error('获取相册照片失败:', error);
+      setPhotos([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 处理相册点击
+  const handleAlbumClick = useCallback((album: Cate) => {
+    setSelectedAlbum(album);
+    if (album.id) {
+      getAlbumPhotos(album.id);
+    }
+  }, []);
+
+  // 返回相册列表
+  const handleBackToAlbums = useCallback(() => {
+    setSelectedAlbum(null);
+    setPhotos([]);
+    setSelectedPhoto(null);
+  }, []);
+
+  useEffect(() => {
+    getAlbumList();
+  }, []);
 
   // 处理图片点击
   const handlePhotoClick = useCallback((photo: Photo) => {
@@ -70,8 +128,70 @@ export default () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
-      {/* 照片墙 */}
-      <VirtualizedPhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
+      {/* 加载状态 */}
+      {isLoading && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-gray-800 rounded-2xl p-8 flex flex-col items-center gap-4">
+            <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+            <div className="text-white text-lg">加载中...</div>
+          </div>
+        </div>
+      )}
+
+      {/* 返回按钮 - 在查看相册照片时显示 */}
+      {selectedAlbum && (
+        <motion.button
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -20 }}
+          onClick={handleBackToAlbums}
+          className="fixed top-8 left-8 z-40 flex items-center gap-2 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white px-6 py-3 rounded-full transition-all duration-300 border border-white/20 group"
+        >
+          <svg
+            className="w-5 h-5 transition-transform group-hover:-translate-x-1"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          <span className="font-medium">返回相册列表</span>
+        </motion.button>
+      )}
+
+      {/* 相册标题 - 在查看相册照片时显示 */}
+      {selectedAlbum && photos.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="fixed top-8 left-1/2 -translate-x-1/2 z-40 bg-white/10 backdrop-blur-md px-8 py-4 rounded-full border border-white/20"
+        >
+          <div className="flex items-center gap-3">
+            <h2 className="text-white text-xl font-bold">{selectedAlbum.name}</h2>
+            <span className="text-gray-300 text-sm">{photos.length} 张照片</span>
+          </div>
+        </motion.div>
+      )}
+
+      {/* 条件渲染：相册列表或照片墙 */}
+      {!selectedAlbum ? (
+        <AlbumGrid albums={albums} onAlbumClick={handleAlbumClick} />
+      ) : (
+        <>
+          {photos.length === 0 && !isLoading ? (
+            <div className="min-h-screen flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-gray-400 text-lg mb-2">该相册暂无照片</div>
+                <button onClick={handleBackToAlbums} className="text-blue-400 hover:text-blue-300 transition-colors">
+                  返回相册列表
+                </button>
+              </div>
+            </div>
+          ) : (
+            <VirtualizedPhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
+          )}
+        </>
+      )}
 
       {/* 图片信息面板 */}
       <PhotoInfoPanel

@@ -1,0 +1,47 @@
+import { memo } from 'react';
+import { motion } from 'framer-motion';
+import type { Cate } from '@/types/app/album';
+import { AlbumCard } from '../AlbumCard';
+
+interface AlbumGridProps {
+  albums: Cate[];
+  onAlbumClick: (album: Cate) => void;
+}
+
+// 相册网格组件
+export const AlbumGrid = memo(({ albums, onAlbumClick }: AlbumGridProps) => {
+  if (albums.length === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-gray-400 text-lg mb-2">暂无相册</div>
+          <div className="text-gray-500 text-sm">请先创建相册</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full min-h-screen p-8">
+      {/* 标题区域 */}
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="mb-8"
+      >
+        <h1 className="text-4xl font-bold text-white mb-2">我的相册</h1>
+        <p className="text-gray-400 text-lg">共 {albums.length} 个相册</p>
+      </motion.div>
+
+      {/* 相册网格 */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {albums.map((album, index) => (
+          <AlbumCard key={album.id || index} album={album} index={index} onClick={() => onAlbumClick(album)} />
+        ))}
+      </div>
+    </div>
+  );
+});
+
+AlbumGrid.displayName = 'AlbumGrid';
