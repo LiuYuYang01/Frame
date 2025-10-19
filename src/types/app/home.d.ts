@@ -4,8 +4,7 @@ export interface Photo {
   width: number;
   height: number;
   title: string;
-  format: string;
   size: string;
   date: string;
-  tags: string[];
+  description: string;
 }

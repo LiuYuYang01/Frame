@@ -145,7 +145,7 @@ export default () => {
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -20 }}
           onClick={handleBackToAlbums}
-          className="fixed top-8 left-8 z-40 flex items-center gap-2 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white px-6 py-3 rounded-full transition-all duration-300 border border-white/20 group"
+          className="fixed top-8 left-8 z-40 flex items-center gap-2 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white px-6 py-3 rounded-full transition-all duration-300 border border-white/20 group cursor-pointer"
         >
           <svg
             className="w-5 h-5 transition-transform group-hover:-translate-x-1"

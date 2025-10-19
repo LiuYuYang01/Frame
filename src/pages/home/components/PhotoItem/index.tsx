@@ -156,32 +156,13 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
               initial={{ y: 10, opacity: 0 }}
               animate={{ y: isHovered ? 0 : 10, opacity: isHovered ? 1 : 0 }}
               transition={{ duration: 0.3, delay: 0.3 }}
-              className="text-gray-200 text-sm mb-3"
+              className="text-gray-200 text-sm mb-1"
             >
-              {photo.format} • {photo.width} × {photo.height} • {photo.size}
+              {photo.width} × {photo.height} • {photo.size}
             </motion.p>
 
             {/* 标签 */}
-            {photo.tags && photo.tags.length > 0 && (
-              <motion.div
-                initial={{ y: 10, opacity: 0 }}
-                animate={{ y: isHovered ? 0 : 10, opacity: isHovered ? 1 : 0 }}
-                transition={{ duration: 0.3, delay: 0.4 }}
-                className="flex flex-wrap gap-2"
-              >
-                {photo.tags.slice(0, 3).map((tag, index) => (
-                  <motion.span
-                    key={tag}
-                    initial={{ scale: 0.8, opacity: 0 }}
-                    animate={{ scale: isHovered ? 1 : 0.8, opacity: isHovered ? 1 : 0 }}
-                    transition={{ duration: 0.2, delay: 0.5 + index * 0.1 }}
-                    className="text-white text-xs bg-white/20 backdrop-blur-md px-3 py-1.5 rounded-full font-medium border border-white/30"
-                  >
-                    {tag}
-                  </motion.span>
-                ))}
-              </motion.div>
-            )}
+            <p className="text-gray-400 text-sm line-clamp-1">{photo.description}</p>
           </motion.div>
         </motion.div>
       )}
