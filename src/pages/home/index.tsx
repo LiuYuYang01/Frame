@@ -21,7 +21,6 @@ export default () => {
     try {
       setIsLoading(true);
       const { data } = await getAlbumCatePagingAPI(1, 100);
-      console.log('相册列表:', data.result);
       setAlbums(data.result || []);
     } catch (error) {
       console.error('获取相册列表失败:', error);
@@ -31,12 +30,10 @@ export default () => {
   };
 
   // 获取指定相册的照片
-  const getAlbumPhotos = async (albumId: number) => {
+  const getAlbumPhotoList = async (albumId: number) => {
     try {
       setIsLoading(true);
       const { data } = await getImagesByAlbumIdAPI(albumId, 1, 100);
-      console.log('相册照片:', data.result);
-
       // 将API返回的照片转换为展示格式，并加载真实尺寸
       const displayPhotos = await mapApiPhotosWithDimensions(data.result || []);
       setPhotos(displayPhotos);
@@ -52,7 +49,7 @@ export default () => {
   const handleAlbumClick = useCallback((album: Cate) => {
     setSelectedAlbum(album);
     if (album.id) {
-      getAlbumPhotos(album.id);
+      getAlbumPhotoList(album.id);
     }
   }, []);
 
