@@ -27,7 +27,7 @@ instance.interceptors.response.use(
 );
 
 const request = <T>(method: string, url: string, reqParams?: Record<string, any>) => {
-  return instance.request<T, T>({
+  return instance.request<Response<T>, Response<T>>({
     method,
     url,
     ...reqParams,
