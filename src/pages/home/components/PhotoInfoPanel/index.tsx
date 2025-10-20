@@ -38,7 +38,7 @@ export const PhotoInfoPanel = memo(
                   </button>
                 </div>
                 <p className="text-gray-300 text-sm">
-                  {photo.format} • {photo.width} × {photo.height} • {photo.size}
+                  {photo.width} × {photo.height}
                 </p>
               </DrawerHeader>
 
@@ -91,23 +91,6 @@ export const PhotoInfoPanel = memo(
                     <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">拍摄日期</h3>
                     <p className="text-white">{photo.date}</p>
                   </div>
-
-                  {/* 标签 */}
-                  {photo.tags && photo.tags.length > 0 && (
-                    <div>
-                      <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-2">标签</h3>
-                      <div className="flex flex-wrap gap-2">
-                        {photo.tags.map((tag, index) => (
-                          <span
-                            key={index}
-                            className="text-white text-xs bg-white/30 backdrop-blur-md px-3 py-1.5 rounded-full font-medium"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
 
                   {/* 图片链接 */}
                   <div>

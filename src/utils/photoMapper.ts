@@ -7,7 +7,7 @@ import type { Photo as DisplayPhoto } from '@/types/app/home';
 export const mapApiPhotoToDisplayPhoto = (apiPhoto: ApiPhoto): DisplayPhoto => {
   // 格式化日期
   const formatDate = (timestamp: number): string => {
-    const date = new Date(timestamp);
+    const date = new Date(+timestamp);
     return date.toLocaleDateString('zh-CN', {
       year: 'numeric',
       month: 'long',
@@ -21,7 +21,6 @@ export const mapApiPhotoToDisplayPhoto = (apiPhoto: ApiPhoto): DisplayPhoto => {
     width: 1920, // 默认宽度，实际项目中应该从API获取或者通过图片加载后获取
     height: 1080, // 默认高度
     title: apiPhoto.name,
-    size: '未知', // API没有提供size信息，可以设置为默认值
     date: formatDate(apiPhoto.createTime),
     description: apiPhoto.description,
   };
@@ -38,7 +37,7 @@ export const mapApiPhotosToDisplayPhotos = (apiPhotos: ApiPhoto[]): DisplayPhoto
  * 加载图片并获取真实尺寸
  */
 export const loadImageDimensions = (url: string): Promise<{ width: number; height: number }> => {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
       resolve({ width: img.naturalWidth, height: img.naturalHeight });

@@ -30,7 +30,7 @@ export const AlbumGrid = memo(({ albums, onAlbumClick }: AlbumGridProps) => {
         transition={{ duration: 0.5 }}
         className="mb-8"
       >
-        <h1 className="text-4xl font-bold text-white mb-2">我的相册</h1>
+        <h1 className="text-4xl font-bold text-white mb-2">回忆录</h1>
         <p className="text-gray-400 text-lg">共 {albums.length} 个相册</p>
       </motion.div>
 

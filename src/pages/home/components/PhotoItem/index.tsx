@@ -158,7 +158,7 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
               transition={{ duration: 0.3, delay: 0.3 }}
               className="text-gray-200 text-sm mb-1"
             >
-              {photo.width} × {photo.height} • {photo.size}
+              {photo.width} × {photo.height}
             </motion.p>
 
             {/* 标签 */}
