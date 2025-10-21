@@ -21,7 +21,18 @@ export default () => {
     try {
       setIsLoading(true);
       const { data } = await getAlbumCatePagingAPI(1, 100);
-      setAlbums(data.result || []);
+      const albumList = data.result || [];
+
+      // 在列表开头添加一个"全部"相册
+      const allAlbum: Cate = {
+        id: 0,
+        name: '全部',
+        cover: albumList[0]?.cover || '', // 使用第一个相册的封面，如果没有则为空
+        images: [],
+        count: albumList.reduce((sum, album) => sum + (album.count || 0), 0), // 计算所有照片总数
+      };
+
+      setAlbums([allAlbum, ...albumList]);
     } catch (error) {
       console.error('获取相册列表失败:', error);
     } finally {
@@ -48,7 +59,7 @@ export default () => {
   // 处理相册点击
   const handleAlbumClick = useCallback((album: Cate) => {
     setSelectedAlbum(album);
-    if (album.id) {
+    if (album.id !== undefined) {
       getAlbumPhotoList(album.id);
     }
   }, []);
@@ -127,7 +138,7 @@ export default () => {
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
       {/* 加载状态 */}
       {isLoading && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-white/10 hover:bg-white/20 backdrop-blur-md flex items-center justify-center z-50">
           <div className="bg-gray-800 rounded-2xl p-8 flex flex-col items-center gap-4">
             <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
             <div className="text-white text-lg">加载中...</div>
@@ -152,7 +163,8 @@ export default () => {
           >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
-          <span className="font-medium">返回相册列表</span>
+          {/* <span className="font-medium">返回相册列表</span> */}
+          <span className="hidden md:inline font-medium">返回相册列表</span>
         </motion.button>
       )}
 
@@ -161,7 +173,7 @@ export default () => {
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="fixed top-8 left-1/2 -translate-x-1/2 z-40 bg-white/10 backdrop-blur-md px-8 py-4 rounded-full border border-white/20"
+          className="fixed top-7 left-1/2 -translate-x-1/2 z-40 bg-white/10 backdrop-blur-md px-8 py-3 rounded-full border border-white/20"
         >
           <div className="flex items-center gap-3">
             <h2 className="text-white text-xl font-bold">{selectedAlbum.name}</h2>
