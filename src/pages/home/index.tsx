@@ -2,18 +2,23 @@ import { useState, useCallback, useEffect } from 'react';
 import type { Photo } from '@/types/app/home';
 import type { Cate } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from './components/VirtualizedPhotoGrid';
-import { PhotoInfoPanel } from './components/PhotoInfoPanel';
 import { AlbumGrid } from './components/AlbumGrid';
 import { getAlbumCatePagingAPI, getImagesByAlbumIdAPI } from '@/api/album';
 import { mapApiPhotosWithDimensions } from '@/utils/photoMapper';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
+import { BsCalendar } from 'react-icons/bs';
+import { Button } from '@heroui/react';
+import NullSvg from '@/assets/svg/null.svg';
 
 export default () => {
   const [albums, setAlbums] = useState<Cate[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [selectedAlbum, setSelectedAlbum] = useState<Cate | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [isImageLoading, setIsImageLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   // 获取相册列表
@@ -76,43 +81,61 @@ export default () => {
   }, []);
 
   // 处理图片点击
-  const handlePhotoClick = useCallback((photo: Photo) => {
-    setSelectedPhoto(photo);
-    setIsDrawerOpen(true);
-  }, []);
+  const handlePhotoClick = useCallback(
+    async (photo: Photo) => {
+      const index = photos.findIndex((p) => p.id === photo.id);
+      setCurrentPhotoIndex(index);
+      setSelectedPhoto(photo);
+      setIsImageLoading(true);
+
+      // 预加载图片
+      const img = new Image();
+      img.src = photo.src;
+
+      await new Promise((resolve) => {
+        img.onload = () => {
+          resolve(true);
+        };
+        img.onerror = () => {
+          resolve(false);
+        };
+      });
+
+      setIsImageLoading(false);
+      setShowModal(true);
+    },
+    [photos]
+  );
 
   // 切换到上一张图片
   const handlePrevious = useCallback(() => {
-    if (!selectedPhoto) return;
-    const currentIndex = photos.findIndex((p) => p.id === selectedPhoto.id);
-    if (currentIndex > 0) {
-      setSelectedPhoto(photos[currentIndex - 1]);
-    }
-  }, [selectedPhoto, photos]);
+    if (currentPhotoIndex === null || currentPhotoIndex <= 0) return;
+    const newIndex = currentPhotoIndex - 1;
+    setCurrentPhotoIndex(newIndex);
+    setSelectedPhoto(photos[newIndex]);
+  }, [currentPhotoIndex, photos]);
 
   // 切换到下一张图片
   const handleNext = useCallback(() => {
-    if (!selectedPhoto) return;
-    const currentIndex = photos.findIndex((p) => p.id === selectedPhoto.id);
-    if (currentIndex < photos.length - 1) {
-      setSelectedPhoto(photos[currentIndex + 1]);
-    }
-  }, [selectedPhoto, photos]);
+    if (currentPhotoIndex === null || currentPhotoIndex >= photos.length - 1) return;
+    const newIndex = currentPhotoIndex + 1;
+    setCurrentPhotoIndex(newIndex);
+    setSelectedPhoto(photos[newIndex]);
+  }, [currentPhotoIndex, photos]);
 
-  // 处理抽屉状态变化
-  const handleDrawerChange = useCallback((isOpen: boolean) => {
-    setIsDrawerOpen(isOpen);
-    if (!isOpen) {
-      setTimeout(() => {
-        setSelectedPhoto(null);
-      }, 300); // 等待动画完成
-    }
+  // 关闭模态框
+  const closeModal = useCallback(() => {
+    setShowModal(false);
+    setTimeout(() => {
+      setSelectedPhoto(null);
+      setCurrentPhotoIndex(null);
+    }, 300);
   }, []);
 
   // 键盘快捷键支持
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isDrawerOpen) return;
+      if (!showModal) return;
 
       switch (e.key) {
         case 'ArrowLeft':
@@ -125,21 +148,21 @@ export default () => {
           break;
         case 'Escape':
           e.preventDefault();
-          setIsDrawerOpen(false);
+          closeModal();
           break;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isDrawerOpen, handlePrevious, handleNext]);
+  }, [showModal, handlePrevious, handleNext, closeModal]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
       {/* 加载状态 */}
       {isLoading && (
         <div className="fixed inset-0 bg-white/10 hover:bg-white/20 backdrop-blur-md flex items-center justify-center z-50">
-          <div className="bg-gray-800 rounded-2xl p-8 flex flex-col items-center gap-4">
+          <div className="rounded-2xl p-8 flex flex-col items-center gap-4">
             <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
             <div className="text-white text-lg">加载中...</div>
           </div>
@@ -153,7 +176,7 @@ export default () => {
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -20 }}
           onClick={handleBackToAlbums}
-          className="fixed top-8 left-8 z-40 flex items-center gap-2 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white px-6 py-3 rounded-full transition-all duration-300 border border-white/20 group cursor-pointer"
+          className="fixed top-8 left-8 z-40 flex items-center gap-2 hover:bg-white/20 backdrop-blur-md text-white px-6 py-3 rounded-full transition-all duration-300 border border-white/20 group cursor-pointer"
         >
           <svg
             className="w-5 h-5 transition-transform group-hover:-translate-x-1"
@@ -190,10 +213,8 @@ export default () => {
           {photos.length === 0 && !isLoading ? (
             <div className="min-h-screen flex items-center justify-center">
               <div className="text-center">
-                <div className="text-gray-400 text-lg mb-2">该相册暂无照片</div>
-                <button onClick={handleBackToAlbums} className="text-blue-400 hover:text-blue-300 transition-colors">
-                  返回相册列表
-                </button>
+                <img src={NullSvg} alt="空空如也" className="w-56 mb-10" />
+                <Button color="primary" onPress={handleBackToAlbums}>空空如也</Button>
               </div>
             </div>
           ) : (
@@ -202,15 +223,119 @@ export default () => {
         </>
       )}
 
-      {/* 图片信息面板 */}
-      <PhotoInfoPanel
-        photo={selectedPhoto}
-        isOpen={isDrawerOpen}
-        onOpenChange={handleDrawerChange}
-        allPhotos={photos}
-        onPrevious={handlePrevious}
-        onNext={handleNext}
-      />
+      {/* 照片预览模态框 */}
+      <AnimatePresence>
+        {showModal && selectedPhoto && currentPhotoIndex !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 backdrop-blur-md bg-black/60 flex items-center justify-center z-50"
+            onClick={closeModal}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              transition={{ duration: 0.3, ease: 'easeInOut' }}
+              className="relative max-w-5xl w-full sm:mx-4 mx-2"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="relative rounded-2xl overflow-hidden">
+                {isImageLoading && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-20">
+                    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-white"></div>
+                  </div>
+                )}
+
+                <motion.div
+                  key={currentPhotoIndex}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.3, ease: 'easeInOut' }}
+                  className="relative"
+                >
+                  <img
+                    src={selectedPhoto.src}
+                    alt={selectedPhoto.title}
+                    className="w-full h-auto rounded-2xl object-contain bg-gray-900"
+                  />
+
+                  {/* 导航按钮 */}
+                  {currentPhotoIndex > 0 && (
+                    <button
+                      className="flex justify-center items-center absolute left-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePrevious();
+                      }}
+                    >
+                      <IoChevronBack className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
+                    </button>
+                  )}
+
+                  {currentPhotoIndex < photos.length - 1 && (
+                    <button
+                      className="flex justify-center items-center absolute right-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleNext();
+                      }}
+                    >
+                      <IoChevronForward className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
+                    </button>
+                  )}
+
+                  {/* 照片信息 */}
+                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent p-6 pt-20">
+                    <motion.div
+                      key={currentPhotoIndex}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, delay: 0.2 }}
+                    >
+                      <h3 className="text-white text-2xl font-medium mb-2">{selectedPhoto.title}</h3>
+
+                      {selectedPhoto.description && (
+                        <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>
+                      )}
+
+                      <div className="flex items-center gap-4 text-gray-300">
+                        <div className="flex items-center gap-2">
+                          <BsCalendar className="w-4 h-4" />
+                          <p className="text-sm">{selectedPhoto.date}</p>
+                        </div>
+                        <div className="text-sm text-gray-400">
+                          {selectedPhoto.width} × {selectedPhoto.height}
+                        </div>
+                        <div className="text-sm text-gray-400">
+                          {currentPhotoIndex + 1} / {photos.length}
+                        </div>
+                      </div>
+                    </motion.div>
+                  </div>
+
+                  {/* 关闭按钮 */}
+                  <button
+                    className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                    onClick={closeModal}
+                  >
+                    <svg
+                      className="sm:w-6 sm:h-6 w-4 h-4 text-white"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </motion.div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
