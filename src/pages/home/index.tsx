@@ -1,9 +1,10 @@
 import { useState, useCallback, useEffect } from 'react';
 import type { Photo } from '@/types/app/home';
-import type { Cate } from '@/types/app/album';
+import type { Album } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from './components/VirtualizedPhotoGrid';
 import { AlbumGrid } from './components/AlbumGrid';
-import { getAlbumCatePagingAPI, getImagesByAlbumIdAPI } from '@/api/album';
+import { getAlbumListAPI, getAlbumPhotosAPI } from '@/api/album';
+import { getPhotoListAPI } from '@/api/photo';
 import { mapApiPhotosWithDimensions } from '@/utils/photoMapper';
 import { motion, AnimatePresence } from 'framer-motion';
 import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
@@ -12,9 +13,9 @@ import { Button } from '@heroui/react';
 import NullSvg from '@/assets/svg/null.svg';
 
 export default () => {
-  const [albums, setAlbums] = useState<Cate[]>([]);
+  const [albums, setAlbums] = useState<Album[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [selectedAlbum, setSelectedAlbum] = useState<Cate | null>(null);
+  const [selectedAlbum, setSelectedAlbum] = useState<Album | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
@@ -25,18 +26,22 @@ export default () => {
   const getAlbumList = async () => {
     try {
       setIsLoading(true);
-      // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Cate[]>>
-      const response = await getAlbumCatePagingAPI(1, 100);
+      // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Album[]>>
+      const response = await getAlbumListAPI({
+        page: 1,
+        limit: 100,
+      });
       if (response.code === 200 && response.data) {
         const albumList = response.data.result || [];
 
         // 在列表开头添加一个"全部"相册
-        const allAlbum: Cate = {
+        const allAlbum: Album = {
           id: 0,
           name: '全部',
           cover: albumList[0]?.cover || '', // 使用第一个相册的封面，如果没有则为空
-          images: [],
-          count: albumList.reduce((sum, album) => sum + (album.count || 0), 0), // 计算所有照片总数
+          create_time: new Date().toISOString(),
+          photos: [],
+          photo_count: albumList.reduce((sum: number, album: Album) => sum + (album.photo_count || 0), 0), // 计算所有照片总数
         };
 
         setAlbums([allAlbum, ...albumList]);
@@ -56,8 +61,22 @@ export default () => {
   const getAlbumPhotoList = async (albumId: number) => {
     try {
       setIsLoading(true);
+      let response;
+
+      // 如果是"全部"相册（id为0），则获取所有照片
+      if (albumId === 0) {
+        response = await getPhotoListAPI({
+          page: 1,
+          limit: 100,
+        });
+      } else {
+        response = await getAlbumPhotosAPI(albumId, {
+          page: 1,
+          limit: 100,
+        });
+      }
+
       // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Photo[]>>
-      const response = await getImagesByAlbumIdAPI(albumId, 1, 100);
       if (response.code === 200 && response.data) {
         // 将API返回的照片转换为展示格式，并加载真实尺寸
         const displayPhotos = await mapApiPhotosWithDimensions(response.data.result || []);
@@ -75,9 +94,9 @@ export default () => {
   };
 
   // 处理相册点击
-  const handleAlbumClick = useCallback((album: Cate) => {
+  const handleAlbumClick = useCallback((album: Album) => {
     setSelectedAlbum(album);
-    if (album.id !== undefined) {
+    if (album.id !== undefined && album.id !== null) {
       getAlbumPhotoList(album.id);
     }
   }, []);

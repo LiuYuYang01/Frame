@@ -66,3 +66,8 @@
 @theme {
   --color-primary: #3a86f5;
 }
+
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}

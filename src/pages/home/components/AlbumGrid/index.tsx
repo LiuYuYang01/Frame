@@ -1,11 +1,11 @@
 import { memo } from 'react';
 import { motion } from 'framer-motion';
-import type { Cate } from '@/types/app/album';
+import type { Album } from '@/types/app/album';
 import { AlbumCard } from '../AlbumCard';
 
 interface AlbumGridProps {
-  albums: Cate[];
-  onAlbumClick: (album: Cate) => void;
+  albums: Album[];
+  onAlbumClick: (album: Album) => void;
 }
 
 // 相册网格组件

@@ -1,9 +1,9 @@
 import { memo, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import type { Cate } from '@/types/app/album';
+import type { Album } from '@/types/app/album';
 
 interface AlbumCardProps {
-  album: Cate;
+  album: Album;
   index: number;
   onClick: () => void;
 }
@@ -73,16 +73,16 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
         {/* 悬停时显示的照片预览网格 */}
-        {imageLoaded && album.images && album.images.length > 1 && (
+        {imageLoaded && album.photos && album.photos.length > 1 && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: isHovered ? 1 : 0 }}
             transition={{ duration: 0.3 }}
             className="absolute inset-0 grid grid-cols-2 gap-1 p-1"
           >
-            {album.images.slice(0, 4).map((imgUrl, idx) => (
-              <div key={idx} className="relative overflow-hidden rounded-lg bg-gray-900">
-                <img src={imgUrl} alt={`${album.name} preview ${idx + 1}`} className="w-full h-full object-cover" />
+            {album.photos.slice(0, 4).map((photo, idx) => (
+              <div key={photo.id || idx} className="relative overflow-hidden rounded-lg bg-gray-900">
+                <img src={photo.url} alt={`${album.name} preview ${idx + 1}`} className="w-full h-full object-cover" />
               </div>
             ))}
           </motion.div>
@@ -108,7 +108,7 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
                   d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
                 />
               </svg>
-              <span className="font-medium">{album.count} 张照片</span>
+              <span className="font-medium">{album.photo_count || 0} 张照片</span>
             </motion.div>
           </div>
         </motion.div>
