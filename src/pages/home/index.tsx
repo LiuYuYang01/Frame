@@ -122,7 +122,7 @@ export default () => {
 
       // 预加载图片
       const img = new Image();
-      img.src = photo.src;
+      img.src = photo.url;
 
       await new Promise((resolve) => {
         img.onload = () => {
@@ -291,7 +291,7 @@ export default () => {
                   className="relative"
                 >
                   <img
-                    src={selectedPhoto.src}
+                    src={selectedPhoto.url}
                     alt={selectedPhoto.title}
                     className="w-full h-auto rounded-2xl object-contain bg-gray-900"
                   />
@@ -338,7 +338,7 @@ export default () => {
                       <div className="flex items-center gap-4 text-gray-300">
                         <div className="flex items-center gap-2">
                           <BsCalendar className="w-4 h-4" />
-                          <p className="text-sm">{selectedPhoto.date}</p>
+                          <p className="text-sm">{selectedPhoto.create_time}</p>
                         </div>
                         <div className="text-sm text-gray-400">
                           {selectedPhoto.width} × {selectedPhoto.height}

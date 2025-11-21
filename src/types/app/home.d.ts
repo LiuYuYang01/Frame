@@ -5,7 +5,7 @@ export interface Photo {
   /** 照片 ID */
   id: number;
   /** 照片源 URL */
-  src: string;
+  url: string;
   /** 照片宽度（像素） */
   width: number;
   /** 照片高度（像素） */
@@ -13,7 +13,7 @@ export interface Photo {
   /** 照片标题 */
   title: string;
   /** 照片日期（格式化后的字符串） */
-  date: string;
+  create_time: string;
   /** 照片描述 */
   description: string;
 }

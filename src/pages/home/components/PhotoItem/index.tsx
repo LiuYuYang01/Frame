@@ -114,7 +114,7 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
       {!imageError && (
         <img
           ref={imgRef}
-          src={shouldLoad ? photo.src : undefined}
+          src={shouldLoad ? photo.url : undefined}
           alt={photo.title}
           loading="lazy"
           decoding="async"

@@ -17,11 +17,11 @@ export const mapApiPhotoToDisplayPhoto = (apiPhoto: ApiPhoto): DisplayPhoto => {
 
   return {
     id: apiPhoto.id || 0,
-    src: apiPhoto.url,
+    url: apiPhoto.url,
     width: apiPhoto.width || 1920, // 使用API返回的宽度，如果没有则使用默认值
     height: apiPhoto.height || 1080, // 使用API返回的高度，如果没有则使用默认值
     title: apiPhoto.name,
-    date: formatDate(apiPhoto.create_time),
+    create_time: formatDate(apiPhoto.create_time),
     description: apiPhoto.description || '',
   };
 };
@@ -55,7 +55,7 @@ export const loadImageDimensions = (url: string): Promise<{ width: number; heigh
  */
 export const mapApiPhotoWithDimensions = async (apiPhoto: ApiPhoto): Promise<DisplayPhoto> => {
   const displayPhoto = mapApiPhotoToDisplayPhoto(apiPhoto);
-  
+
   // 如果API没有返回尺寸信息，则加载图片获取真实尺寸
   if (!apiPhoto.width || !apiPhoto.height) {
     try {
@@ -66,7 +66,7 @@ export const mapApiPhotoWithDimensions = async (apiPhoto: ApiPhoto): Promise<Dis
       console.warn('Failed to load image dimensions:', error);
     }
   }
-  
+
   return displayPhoto;
 };
 
@@ -74,7 +74,6 @@ export const mapApiPhotoWithDimensions = async (apiPhoto: ApiPhoto): Promise<Dis
  * 批量转换照片列表并加载真实尺寸（如果API没有返回尺寸信息）
  */
 export const mapApiPhotosWithDimensions = async (apiPhotos: ApiPhoto[]): Promise<DisplayPhoto[]> => {
-  const promises = apiPhotos.map(photo => mapApiPhotoWithDimensions(photo));
+  const promises = apiPhotos.map((photo) => mapApiPhotoWithDimensions(photo));
   return Promise.all(promises);
 };
-
