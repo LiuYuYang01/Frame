@@ -13,8 +13,17 @@ declare module '*.svg' {
   export default content;
 }
 
-interface Wall {
-  id: number;
-  name: string;
-  content: string;
+interface FilterParams {
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * 分页参数接口
+ */
+interface Page {
+  /** 页码 */
+  page?: number;
+  /** 每页数量 */
+  limit?: number;
 }

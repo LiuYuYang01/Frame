@@ -25,21 +25,28 @@ export default () => {
   const getAlbumList = async () => {
     try {
       setIsLoading(true);
-      const { data } = await getAlbumCatePagingAPI(1, 100);
-      const albumList = data.result || [];
+      // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Cate[]>>
+      const response = await getAlbumCatePagingAPI(1, 100);
+      if (response.code === 200 && response.data) {
+        const albumList = response.data.result || [];
 
-      // 在列表开头添加一个"全部"相册
-      const allAlbum: Cate = {
-        id: 0,
-        name: '全部',
-        cover: albumList[0]?.cover || '', // 使用第一个相册的封面，如果没有则为空
-        images: [],
-        count: albumList.reduce((sum, album) => sum + (album.count || 0), 0), // 计算所有照片总数
-      };
+        // 在列表开头添加一个"全部"相册
+        const allAlbum: Cate = {
+          id: 0,
+          name: '全部',
+          cover: albumList[0]?.cover || '', // 使用第一个相册的封面，如果没有则为空
+          images: [],
+          count: albumList.reduce((sum, album) => sum + (album.count || 0), 0), // 计算所有照片总数
+        };
 
-      setAlbums([allAlbum, ...albumList]);
+        setAlbums([allAlbum, ...albumList]);
+      } else {
+        console.error('获取相册列表失败:', response.message || '未知错误');
+        setAlbums([]);
+      }
     } catch (error) {
       console.error('获取相册列表失败:', error);
+      setAlbums([]);
     } finally {
       setIsLoading(false);
     }
@@ -49,10 +56,16 @@ export default () => {
   const getAlbumPhotoList = async (albumId: number) => {
     try {
       setIsLoading(true);
-      const { data } = await getImagesByAlbumIdAPI(albumId, 1, 100);
-      // 将API返回的照片转换为展示格式，并加载真实尺寸
-      const displayPhotos = await mapApiPhotosWithDimensions(data.result || []);
-      setPhotos(displayPhotos);
+      // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Photo[]>>
+      const response = await getImagesByAlbumIdAPI(albumId, 1, 100);
+      if (response.code === 200 && response.data) {
+        // 将API返回的照片转换为展示格式，并加载真实尺寸
+        const displayPhotos = await mapApiPhotosWithDimensions(response.data.result || []);
+        setPhotos(displayPhotos);
+      } else {
+        console.error('获取相册照片失败:', response.message || '未知错误');
+        setPhotos([]);
+      }
     } catch (error) {
       console.error('获取相册照片失败:', error);
       setPhotos([]);
@@ -214,7 +227,9 @@ export default () => {
             <div className="min-h-screen flex items-center justify-center">
               <div className="text-center">
                 <img src={NullSvg} alt="空空如也" className="w-56 mb-10" />
-                <Button color="primary" onPress={handleBackToAlbums}>空空如也</Button>
+                <Button color="primary" onPress={handleBackToAlbums}>
+                  空空如也
+                </Button>
               </div>
             </div>
           ) : (

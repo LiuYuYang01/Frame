@@ -1,17 +1,18 @@
-// 定义照片类型
-export interface Photo {
-  id?: number;
+// 相册相关类型
+import type { Photo } from './photo';
+
+export interface Album {
+  id: number;
   name: string;
-  description: string;
-  image: string;
-  cateId: number;
-  createTime: number;
+  description?: string;
+  cover?: string;
+  create_time: string;
+  photos?: Photo[];
+  photo_count?: number;
 }
 
-export interface Cate {
-  id?: number;
-  name: string;
-  cover: string;
-  images: string[];
-  count: number;
+export interface QueryAlbumParams extends FilterParams {
+  width?: number;
+  height?: number;
+  keyword?: string;
 }
