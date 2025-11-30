@@ -8,18 +8,9 @@ import type { Photo } from '@/types/app/photo';
  * @returns 分页的相册列表
  */
 export const getAlbumListAPI = (params?: QueryAlbumParams) => {
-  return request<Paginate<Album[]>>('GET', '/album/list', {
+  return request<Paginate<Album[]>>('GET', '/album/public/list', {
     params,
   });
-};
-
-/**
- * 获取相册详情
- * @param id 相册ID
- * @returns 相册详情（包含照片数量）
- */
-export const getAlbumDetailAPI = (id: number) => {
-  return request<Album>('GET', `/album/detail/${id}`);
 };
 
 /**
@@ -29,7 +20,7 @@ export const getAlbumDetailAPI = (id: number) => {
  * @returns 分页的照片列表
  */
 export const getAlbumPhotosAPI = (id: number, params?: QueryAlbumParams) => {
-  return request<Paginate<Photo[]>>('GET', `/album/${id}/photos`, {
+  return request<Paginate<Photo[]>>('GET', `/album/public/${id}/photos`, {
     params,
   });
 };
