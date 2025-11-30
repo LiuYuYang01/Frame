@@ -1,8 +1,8 @@
 import { useState, useCallback, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router';
 import type { Photo } from '@/types/app/home';
 import type { Album } from '@/types/app/album';
-import { VirtualizedPhotoGrid } from './components/VirtualizedPhotoGrid';
-import { AlbumGrid } from './components/AlbumGrid';
+import { VirtualizedPhotoGrid } from '@/pages/album/components/VirtualizedPhotoGrid';
 import { getAlbumListAPI, getAlbumPhotosAPI } from '@/api/album';
 import { mapApiPhotosWithDimensions } from '@/utils/photoMapper';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,20 +12,19 @@ import { Button } from '@heroui/react';
 import NullSvg from '@/assets/svg/null.svg';
 
 export default () => {
-  const [albums, setAlbums] = useState<Album[]>([]);
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [album, setAlbum] = useState<Album | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [selectedAlbum, setSelectedAlbum] = useState<Album | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [isImageLoading, setIsImageLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  // 获取相册列表
-  const getAlbumList = async () => {
+  // 获取相册信息
+  const getAlbumInfo = async (albumId: number) => {
     try {
-      setIsLoading(true);
-      // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Album[]>>
       const response = await getAlbumListAPI({
         page: 1,
         limit: 100,
@@ -33,26 +32,27 @@ export default () => {
       if (response.code === 200 && response.data) {
         const albumList = response.data.result || [];
 
-        // 在列表开头添加一个"全部"相册
-        const allAlbum: Album = {
-          id: 0,
-          name: '全部',
-          cover: albumList[0]?.cover || '', // 使用第一个相册的封面，如果没有则为空
-          create_time: new Date().toISOString(),
-          photos: [],
-          photo_count: albumList.reduce((sum: number, album: Album) => sum + (album.photo_count || 0), 0), // 计算所有照片总数
-        };
-
-        setAlbums([allAlbum, ...albumList]);
-      } else {
-        console.error('获取相册列表失败:', response.message || '未知错误');
-        setAlbums([]);
+        // 如果是全部相册（id为0），创建一个特殊的相册对象
+        if (albumId === 0) {
+          const allAlbum: Album = {
+            id: 0,
+            name: '全部',
+            cover: albumList[0]?.cover || '',
+            create_time: new Date().toISOString(),
+            photos: [],
+            photo_count: albumList.reduce((sum: number, album: Album) => sum + (album.photo_count || 0), 0),
+          };
+          setAlbum(allAlbum);
+        } else {
+          // 查找指定相册
+          const foundAlbum = albumList.find((a: Album) => a.id === albumId);
+          if (foundAlbum) {
+            setAlbum(foundAlbum);
+          }
+        }
       }
     } catch (error) {
-      console.error('获取相册列表失败:', error);
-      setAlbums([]);
-    } finally {
-      setIsLoading(false);
+      console.error('获取相册信息失败:', error);
     }
   };
 
@@ -83,24 +83,21 @@ export default () => {
     }
   };
 
-  // 处理相册点击
-  const handleAlbumClick = useCallback((album: Album) => {
-    setSelectedAlbum(album);
-    if (album.id !== undefined && album.id !== null) {
-      getAlbumPhotoList(album.id);
+  // 初始化数据
+  useEffect(() => {
+    if (id !== undefined) {
+      const albumId = parseInt(id, 10);
+      if (!isNaN(albumId)) {
+        getAlbumInfo(albumId);
+        getAlbumPhotoList(albumId);
+      }
     }
-  }, []);
+  }, [id]);
 
   // 返回相册列表
   const handleBackToAlbums = useCallback(() => {
-    setSelectedAlbum(null);
-    setPhotos([]);
-    setSelectedPhoto(null);
-  }, []);
-
-  useEffect(() => {
-    getAlbumList();
-  }, []);
+    navigate('/');
+  }, [navigate]);
 
   // 处理图片点击
   const handlePhotoClick = useCallback(
@@ -191,60 +188,51 @@ export default () => {
         </div>
       )}
 
-      {/* 返回按钮 - 在查看相册照片时显示 */}
-      {selectedAlbum && (
-        <motion.button
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20 }}
-          onClick={handleBackToAlbums}
-          className="fixed top-8 left-8 z-40 flex items-center gap-2 hover:bg-white/20 backdrop-blur-md text-white px-6 py-3 rounded-full transition-all duration-300 border border-white/20 group cursor-pointer"
+      {/* 返回按钮 */}
+      <motion.button
+        initial={{ opacity: 0, x: -20 }}
+        animate={{ opacity: 1, x: 0 }}
+        exit={{ opacity: 0, x: -20 }}
+        onClick={handleBackToAlbums}
+        className="fixed top-8 left-8 z-40 flex items-center gap-2 hover:bg-white/20 backdrop-blur-md text-white px-6 py-3 rounded-full transition-all duration-300 border border-white/20 group cursor-pointer"
+      >
+        <svg
+          className="w-5 h-5 transition-transform group-hover:-translate-x-1"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
         >
-          <svg
-            className="w-5 h-5 transition-transform group-hover:-translate-x-1"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-          {/* <span className="font-medium">返回相册列表</span> */}
-          <span className="hidden md:inline font-medium">返回相册列表</span>
-        </motion.button>
-      )}
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        <span className="hidden md:inline font-medium">返回相册列表</span>
+      </motion.button>
 
-      {/* 相册标题 - 在查看相册照片时显示 */}
-      {selectedAlbum && photos.length > 0 && (
+      {/* 相册标题 */}
+      {album && photos.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           className="fixed top-7 left-1/2 -translate-x-1/2 z-40 bg-white/10 backdrop-blur-md px-8 py-3 rounded-full border border-white/20"
         >
           <div className="flex items-center gap-3">
-            <h2 className="text-white text-xl font-bold">{selectedAlbum.name}</h2>
+            <h2 className="text-white text-xl font-bold">{album.name}</h2>
             <span className="text-gray-300 text-sm">{photos.length} 张照片</span>
           </div>
         </motion.div>
       )}
 
-      {/* 条件渲染：相册列表或照片墙 */}
-      {!selectedAlbum ? (
-        <AlbumGrid albums={albums} onAlbumClick={handleAlbumClick} />
+      {/* 照片墙或空状态 */}
+      {photos.length === 0 && !isLoading ? (
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="text-center">
+            <img src={NullSvg} alt="空空如也" className="w-56 mb-10" />
+            <Button color="primary" onPress={handleBackToAlbums}>
+              空空如也
+            </Button>
+          </div>
+        </div>
       ) : (
-        <>
-          {photos.length === 0 && !isLoading ? (
-            <div className="min-h-screen flex items-center justify-center">
-              <div className="text-center">
-                <img src={NullSvg} alt="空空如也" className="w-56 mb-10" />
-                <Button color="primary" onPress={handleBackToAlbums}>
-                  空空如也
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <VirtualizedPhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
-          )}
-        </>
+        <VirtualizedPhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
       )}
 
       {/* 照片预览模态框 */}
@@ -319,7 +307,9 @@ export default () => {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.3, delay: 0.2 }}
                     >
-                      <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">{selectedPhoto.title}</h3>
+                      <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">
+                        {selectedPhoto.title}
+                      </h3>
 
                       {selectedPhoto.description && (
                         <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>
