@@ -4,7 +4,6 @@ import type { Album } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from './components/VirtualizedPhotoGrid';
 import { AlbumGrid } from './components/AlbumGrid';
 import { getAlbumListAPI, getAlbumPhotosAPI } from '@/api/album';
-import { getPhotoListAPI } from '@/api/photo';
 import { mapApiPhotosWithDimensions } from '@/utils/photoMapper';
 import { motion, AnimatePresence } from 'framer-motion';
 import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
@@ -61,20 +60,11 @@ export default () => {
   const getAlbumPhotoList = async (albumId: number) => {
     try {
       setIsLoading(true);
-      let response;
 
-      // 如果是"全部"相册（id为0），则获取所有照片
-      if (albumId === 0) {
-        response = await getPhotoListAPI({
-          page: 1,
-          limit: 100,
-        });
-      } else {
-        response = await getAlbumPhotosAPI(albumId, {
-          page: 1,
-          limit: 100,
-        });
-      }
+      const response = await getAlbumPhotosAPI(albumId, {
+        page: 1,
+        limit: 99999,
+      });
 
       // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Photo[]>>
       if (response.code === 200 && response.data) {
@@ -329,7 +319,7 @@ export default () => {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.3, delay: 0.2 }}
                     >
-                      <h3 className="text-white text-2xl font-medium mb-2">{selectedPhoto.title}</h3>
+                      <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">{selectedPhoto.title}</h3>
 
                       {selectedPhoto.description && (
                         <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>
