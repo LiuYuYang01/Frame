@@ -10,6 +10,7 @@ import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
 import { BsCalendar } from 'react-icons/bs';
 import { Button } from '@heroui/react';
 import NullSvg from '@/assets/svg/null.svg';
+import { ProgressiveImage } from '@/components/ProgressiveImage';
 
 export default () => {
   const { id } = useParams<{ id: string }>();
@@ -19,7 +20,6 @@ export default () => {
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [isImageLoading, setIsImageLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   // 获取相册信息
@@ -101,26 +101,10 @@ export default () => {
 
   // 处理图片点击
   const handlePhotoClick = useCallback(
-    async (photo: Photo) => {
+    (photo: Photo) => {
       const index = photos.findIndex((p) => p.id === photo.id);
       setCurrentPhotoIndex(index);
       setSelectedPhoto(photo);
-      setIsImageLoading(true);
-
-      // 预加载图片
-      const img = new Image();
-      img.src = photo.url;
-
-      await new Promise((resolve) => {
-        img.onload = () => {
-          resolve(true);
-        };
-        img.onerror = () => {
-          resolve(false);
-        };
-      });
-
-      setIsImageLoading(false);
       setShowModal(true);
     },
     [photos]
@@ -262,16 +246,17 @@ export default () => {
                   transition={{ duration: 0.3, ease: 'easeInOut' }}
                   className="relative inline-block max-w-full max-h-[95vh] rounded-2xl overflow-hidden bg-gray-900"
                 >
-                  {isImageLoading && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-20">
-                      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-white"></div>
-                    </div>
-                  )}
-
-                  <img
+                  <ProgressiveImage
                     src={selectedPhoto.url}
                     alt={selectedPhoto.title}
-                    className="max-w-full max-h-[95vh] w-auto h-auto block object-contain"
+                    loading="eager"
+                    objectFit="contain"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: '95vh',
+                      width: 'auto',
+                      height: 'auto',
+                    }}
                   />
 
                   {/* 导航按钮 */}

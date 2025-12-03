@@ -1,6 +1,7 @@
 import { useState, useRef, useMemo, useCallback, memo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import type { Photo } from '@/types/app/home';
+import { ProgressiveImage } from '@/components/ProgressiveImage';
 
 interface PhotoItemProps {
   photo: Photo;
@@ -15,8 +16,7 @@ interface PhotoItemProps {
 export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverEnd, onClick }: PhotoItemProps) => {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const [shouldLoad, setShouldLoad] = useState(false);
-  const imgRef = useRef<HTMLImageElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // 缓存图片加载处理函数
   const handleImageLoad = useCallback(() => {
@@ -61,27 +61,6 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
   // 缓存悬停状态
   const isHovered = hoveredId === photo.id;
 
-  // Intersection Observer 优化图片加载
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setShouldLoad(true);
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: '50px' } // 提前50px开始加载
-    );
-
-    if (imgRef.current) {
-      observer.observe(imgRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <motion.div
       {...animationConfig}
@@ -96,35 +75,14 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
           : '0 4px 8px rgba(0, 0, 0, 0.1)',
       }}
     >
-      {/* 占位符 */}
-      {!imageLoaded && !imageError && (
-        <div className="w-full h-full bg-gray-800 animate-pulse flex items-center justify-center">
-          <div className="w-8 h-8 border-2 border-gray-600 border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      )}
-
-      {/* 错误状态 */}
-      {imageError && (
-        <div className="w-full h-full bg-gray-800 flex items-center justify-center">
-          <div className="text-gray-400 text-sm">加载失败</div>
-        </div>
-      )}
-
-      {/* 图片 */}
-      {!imageError && (
-        <img
-          ref={imgRef}
-          src={shouldLoad ? photo.url : undefined}
-          alt={photo.title}
-          loading="lazy"
-          decoding="async"
-          onLoad={handleImageLoad}
-          onError={handleImageError}
-          className={`w-full h-full object-cover transition-opacity duration-200 ${
-            imageLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-      )}
+      {/* 渐进式加载图片 */}
+      <ProgressiveImage
+        src={photo.url}
+        alt={photo.title}
+        onLoad={handleImageLoad}
+        onError={handleImageError}
+        loading="lazy"
+      />
 
       {/* 悬停遮罩 - 底部信息布局 */}
       {imageLoaded && (
