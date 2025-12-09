@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import type { Photo } from '@/types/app/home';
 import type { Album } from '@/types/app/album';
@@ -22,6 +22,8 @@ export default () => {
   const [showModal, setShowModal] = useState(false);
   const [isImageLoading, setIsImageLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const thumbnailRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const thumbnailContainerRef = useRef<HTMLDivElement>(null);
 
   // 获取相册信息
   const getAlbumInfo = async (albumId: number) => {
@@ -189,6 +191,34 @@ export default () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showModal, handlePrevious, handleNext, closeModal]);
 
+  // 自动滚动到当前选中的缩略图
+  useEffect(() => {
+    if (currentPhotoIndex !== null && thumbnailRefs.current[currentPhotoIndex] && thumbnailContainerRef.current) {
+      const thumbnail = thumbnailRefs.current[currentPhotoIndex];
+      const container = thumbnailContainerRef.current;
+
+      if (thumbnail) {
+        const thumbnailLeft = thumbnail.offsetLeft;
+        const thumbnailWidth = thumbnail.offsetWidth;
+        const containerScrollLeft = container.scrollLeft;
+        const containerWidth = container.clientWidth;
+
+        // 计算缩略图相对于容器的位置
+        const isLeftOutOfView = thumbnailLeft < containerScrollLeft;
+        const isRightOutOfView = thumbnailLeft + thumbnailWidth > containerScrollLeft + containerWidth;
+
+        if (isLeftOutOfView || isRightOutOfView) {
+          // 将缩略图滚动到容器中间位置
+          const scrollPosition = thumbnailLeft - containerWidth / 2 + thumbnailWidth / 2;
+          container.scrollTo({
+            left: scrollPosition,
+            behavior: 'smooth',
+          });
+        }
+      }
+    }
+  }, [currentPhotoIndex]);
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
       {/* 加载状态 */}
@@ -255,7 +285,7 @@ export default () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 backdrop-blur-2xl bg-black/70 flex items-center justify-center z-50 px-8"
+            className="fixed inset-0 backdrop-blur-2xl bg-black/70 flex items-start justify-center z-50 p-3 sm:p-4 md:p-6 lg:p-8 overflow-y-auto"
             onClick={closeModal}
           >
             <motion.div
@@ -274,7 +304,7 @@ export default () => {
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.98 }}
                     transition={{ duration: 0.25, ease: 'easeInOut' }}
-                    className="relative flex-1 rounded-md overflow-hidden min-h-[360px]"
+                    className="relative flex-1 rounded-md overflow-hidden"
                   >
                     <div className="relative h-full w-full flex items-center justify-center">
                       {isImageLoading && (
@@ -379,48 +409,58 @@ export default () => {
                     <div className="space-y-3 text-sm">
                       <div className="flex items-center justify-between">
                         <span className="text-white/70">文件名</span>
-                        <span className="font-medium line-clamp-1 max-w-[180px] text-right">
+                        <span className="font-medium break-all line-clamp-1 max-w-[180px] text-right">
                           {selectedPhoto.title || '未命名'}
                         </span>
                       </div>
+
                       <div className="flex items-center justify-between">
                         <span className="text-white/70">分辨率</span>
                         <span className="font-medium">
                           {selectedPhoto.width} × {selectedPhoto.height}
                         </span>
                       </div>
+
                       <div className="flex items-center justify-between">
                         <span className="text-white/70">创建时间</span>
                         <span className="font-medium text-right max-w-[180px] line-clamp-1">
                           {selectedPhoto.create_time || '—'}
                         </span>
                       </div>
+
                       <div className="flex items-center justify-between">
-                        <span className="text-white/70">描述</span>
-                        <span className="font-medium text-right max-w-[180px] line-clamp-2">
-                          {selectedPhoto.description || '—'}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-white/70">索引</span>
+                        <span className="text-white/70">当前图片</span>
                         <span className="font-medium">
                           {currentPhotoIndex + 1} / {photos.length}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col">
+                        <span className="text-white/70">图片介绍</span>
+                        <span className="font-medium pt-2 line-clamp-6 text-gray-500">
+                          {selectedPhoto.description || '—'}
                         </span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-md bg-white/5 border border-white/10 p-3 overflow-x-auto scrollbar-thin scrollbar-thumb-white/20">
+                <div
+                  ref={thumbnailContainerRef}
+                  className="rounded-md bg-white/5 border border-white/10 p-3 overflow-x-auto scrollbar-thin scrollbar-thumb-white/20"
+                >
                   <div className="flex items-center gap-3 min-w-max">
                     {thumbnails.map((url, index) => {
                       const isActive = index === currentPhotoIndex;
                       return (
                         <button
                           key={index}
-                          className={`relative w-[124px] h-[124px] rounded-md overflow-hidden border transition-all duration-200 ${
+                          ref={(el) => {
+                            thumbnailRefs.current[index] = el;
+                          }}
+                          className={`relative w-[124px] h-[124px] rounded-md overflow-hidden border-2 transition-all duration-200 ${
                             isActive
-                              ? 'border-blue-400 ring-2 ring-blue-300/40'
+                              ? 'border-blue-400 shadow-[0_0_10px_5px_rgba(59,130,246,0.3)]'
                               : 'border-white/10 hover:border-white/30'
                           }`}
                           onClick={() => handleSelectByIndex(index)}
