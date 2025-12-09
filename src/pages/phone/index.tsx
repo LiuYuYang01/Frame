@@ -16,6 +16,7 @@ export default () => {
   const navigate = useNavigate();
   const [album, setAlbum] = useState<Album | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
@@ -25,12 +26,13 @@ export default () => {
   // 获取相册信息
   const getAlbumInfo = async (albumId: number) => {
     try {
-      const response = await getAlbumListAPI({
+      const { code, data } = await getAlbumListAPI({
         page: 1,
         limit: 100,
       });
-      if (response.code === 200 && response.data) {
-        const albumList = response.data.result || [];
+
+      if (code === 200 && data) {
+        const albumList = data.result || [];
 
         // 如果是全部相册（id为0），创建一个特殊的相册对象
         if (albumId === 0) {
@@ -61,18 +63,19 @@ export default () => {
     try {
       setIsLoading(true);
 
-      const response = await getAlbumPhotosAPI(albumId, {
+      const { code, data, message } = await getAlbumPhotosAPI(albumId, {
         page: 1,
         limit: 99999,
       });
+      setThumbnails(data.result.map((item) => item.url + '?imageView2/1/w/244/h/244'));
 
       // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Photo[]>>
-      if (response.code === 200 && response.data) {
+      if (code === 200 && data) {
         // 将API返回的照片转换为展示格式，并加载真实尺寸
-        const displayPhotos = await mapApiPhotosWithDimensions(response.data.result || []);
+        const displayPhotos = await mapApiPhotosWithDimensions(data.result || []);
         setPhotos(displayPhotos);
       } else {
-        console.error('获取相册照片失败:', response.message || '未知错误');
+        console.error('获取相册照片失败:', message || '未知错误');
         setPhotos([]);
       }
     } catch (error) {
@@ -142,6 +145,16 @@ export default () => {
     setSelectedPhoto(photos[newIndex]);
   }, [currentPhotoIndex, photos]);
 
+  // 按索引跳转到指定图片（用于缩略图点击）
+  const handleSelectByIndex = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= photos.length) return;
+      setCurrentPhotoIndex(index);
+      setSelectedPhoto(photos[index]);
+    },
+    [photos]
+  );
+
   // 关闭模态框
   const closeModal = useCallback(() => {
     setShowModal(false);
@@ -180,7 +193,7 @@ export default () => {
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
       {/* 加载状态 */}
       {isLoading && (
-        <div className="fixed inset-0 bg-white/10 hover:bg-white/20 backdrop-blur-md flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-white/5 hover:bg-white/20 backdrop-blur-md flex items-center justify-center z-50">
           <div className="rounded-2xl p-8 flex flex-col items-center gap-4">
             <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
             <div className="text-white text-lg">加载中...</div>
@@ -242,7 +255,7 @@ export default () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 backdrop-blur-md bg-black/60 flex items-center justify-center z-50"
+            className="fixed inset-0 backdrop-blur-2xl bg-black/70 flex items-center justify-center z-50 px-8"
             onClick={closeModal}
           >
             <motion.div
@@ -250,101 +263,174 @@ export default () => {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
               transition={{ duration: 0.3, ease: 'easeInOut' }}
-              className="relative max-w-5xl w-full sm:mx-4 mx-2"
+              className="relative w-full"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-center">
-                <motion.div
-                  key={currentPhotoIndex}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.3, ease: 'easeInOut' }}
-                  className="relative inline-block max-w-full max-h-[95vh] rounded-2xl overflow-hidden bg-gray-900"
-                >
-                  {isImageLoading && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-20">
-                      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-white"></div>
-                    </div>
-                  )}
-
-                  <img
-                    src={selectedPhoto.url}
-                    alt={selectedPhoto.title}
-                    className="max-w-full max-h-[95vh] w-auto h-auto block object-contain"
-                  />
-
-                  {/* 导航按钮 */}
-                  {currentPhotoIndex > 0 && (
-                    <button
-                      className="flex justify-center items-center absolute left-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handlePrevious();
-                      }}
-                    >
-                      <IoChevronBack className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
-                    </button>
-                  )}
-
-                  {currentPhotoIndex < photos.length - 1 && (
-                    <button
-                      className="flex justify-center items-center absolute right-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleNext();
-                      }}
-                    >
-                      <IoChevronForward className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
-                    </button>
-                  )}
-
-                  {/* 照片信息 */}
-                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent p-6 pt-20">
-                    <motion.div
-                      key={currentPhotoIndex}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.3, delay: 0.2 }}
-                    >
-                      <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">
-                        {selectedPhoto.title}
-                      </h3>
-
-                      {selectedPhoto.description && (
-                        <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col lg:flex-row gap-3">
+                  <motion.div
+                    key={currentPhotoIndex}
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    transition={{ duration: 0.25, ease: 'easeInOut' }}
+                    className="relative flex-1 rounded-md overflow-hidden min-h-[360px]"
+                  >
+                    <div className="relative h-full w-full flex items-center justify-center">
+                      {isImageLoading && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-20">
+                          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-white"></div>
+                        </div>
                       )}
 
-                      <div className="flex items-center gap-4 text-gray-300">
-                        <div className="flex items-center gap-2">
-                          <BsCalendar className="w-4 h-4" />
-                          <p className="text-sm">{selectedPhoto.create_time}</p>
-                        </div>
-                        <div className="text-sm text-gray-400">
-                          {selectedPhoto.width} × {selectedPhoto.height}
-                        </div>
-                        <div className="text-sm text-gray-400">
-                          {currentPhotoIndex + 1} / {photos.length}
+                      {/* 图片包装容器 - 确保按钮在图片范围内 */}
+                      <div className="relative inline-block">
+                        {/* 关闭按钮 */}
+                        <button
+                          className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                          onClick={closeModal}
+                        >
+                          <svg
+                            className="sm:w-6 sm:h-6 w-4 h-4 text-white"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M6 18L18 6M6 6l12 12"
+                            />
+                          </svg>
+                        </button>
+
+                        <img
+                          src={selectedPhoto.url}
+                          alt={selectedPhoto.title}
+                          className="max-h-[72vh] rounded-md shadow-2xl object-contain border border-white/10 bg-black/30"
+                        />
+
+                        {/* 左右导航按钮 - 相对于图片定位 */}
+                        {currentPhotoIndex > 0 && (
+                          <button
+                            className="flex justify-center items-center absolute left-4 top-1/2 z-20 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePrevious();
+                            }}
+                          >
+                            <IoChevronBack className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
+                          </button>
+                        )}
+
+                        {currentPhotoIndex < photos.length - 1 && (
+                          <button
+                            className="flex justify-center items-center absolute right-4 top-1/2 z-20 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleNext();
+                            }}
+                          >
+                            <IoChevronForward className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
+                          </button>
+                        )}
+
+                        {/* 底部信息栏 */}
+                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-6 pt-24 rounded-b-md">
+                          <motion.div
+                            key={currentPhotoIndex}
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.3, delay: 0.15 }}
+                          >
+                            <h3 className="text-white text-2xl font-semibold mb-2 w-11/12 line-clamp-1 break-all drop-shadow-sm">
+                              {selectedPhoto.title}
+                            </h3>
+
+                            {selectedPhoto.description && (
+                              <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-4 text-gray-200">
+                              <div className="flex items-center gap-2">
+                                <BsCalendar className="w-4 h-4" />
+                                <p className="text-sm">{selectedPhoto.create_time || '未知时间'}</p>
+                              </div>
+                              <div className="text-sm text-gray-300">
+                                {selectedPhoto.width} × {selectedPhoto.height}
+                              </div>
+                              <div className="text-sm text-gray-300">
+                                {currentPhotoIndex + 1} / {photos.length}
+                              </div>
+                            </div>
+                          </motion.div>
                         </div>
                       </div>
-                    </motion.div>
-                  </div>
+                    </div>
+                  </motion.div>
 
-                  {/* 关闭按钮 */}
-                  <button
-                    className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                    onClick={closeModal}
-                  >
-                    <svg
-                      className="sm:w-6 sm:h-6 w-4 h-4 text-white"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </motion.div>
+                  <div className="w-full lg:w-80 rounded-md bg-white/5 border border-white/10 text-white p-4 lg:p-5 flex flex-col gap-4">
+                    <div className="h-32 rounded-md overflow-hidden bg-gray-800/60 border border-white/10 flex items-center justify-center text-sm text-white/70">
+                      {/* 地图占位区域，可接入地图静态图 */}
+                      <span className="tracking-wide">地图预览</span>
+                    </div>
+
+                    <div className="space-y-3 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">文件名</span>
+                        <span className="font-medium line-clamp-1 max-w-[180px] text-right">
+                          {selectedPhoto.title || '未命名'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">分辨率</span>
+                        <span className="font-medium">
+                          {selectedPhoto.width} × {selectedPhoto.height}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">创建时间</span>
+                        <span className="font-medium text-right max-w-[180px] line-clamp-1">
+                          {selectedPhoto.create_time || '—'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">描述</span>
+                        <span className="font-medium text-right max-w-[180px] line-clamp-2">
+                          {selectedPhoto.description || '—'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">索引</span>
+                        <span className="font-medium">
+                          {currentPhotoIndex + 1} / {photos.length}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-md bg-white/5 border border-white/10 p-3 overflow-x-auto scrollbar-thin scrollbar-thumb-white/20">
+                  <div className="flex items-center gap-3 min-w-max">
+                    {thumbnails.map((url, index) => {
+                      const isActive = index === currentPhotoIndex;
+                      return (
+                        <button
+                          key={index}
+                          className={`relative w-[124px] h-[124px] rounded-md overflow-hidden border transition-all duration-200 ${
+                            isActive
+                              ? 'border-blue-400 ring-2 ring-blue-300/40'
+                              : 'border-white/10 hover:border-white/30'
+                          }`}
+                          onClick={() => handleSelectByIndex(index)}
+                        >
+                          <img src={url} alt={url} className="w-full h-full object-cover" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </motion.div>
           </motion.div>

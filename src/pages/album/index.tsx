@@ -14,12 +14,12 @@ export default () => {
     try {
       setIsLoading(true);
       // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Album[]>>
-      const response = await getAlbumListAPI({
+      const { code, data, message } = await getAlbumListAPI({
         page: 1,
         limit: 100,
       });
-      if (response.code === 200 && response.data) {
-        const albumList = response.data.result || [];
+      if (code === 200 && data) {
+        const albumList = data.result || [];
 
         // 在列表开头添加一个"全部"相册
         const allAlbum: Album = {
@@ -33,7 +33,7 @@ export default () => {
 
         setAlbums([allAlbum, ...albumList]);
       } else {
-        console.error('获取相册列表失败:', response.message || '未知错误');
+        console.error('获取相册列表失败:', message || '未知错误');
         setAlbums([]);
       }
     } catch (error) {
