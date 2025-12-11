@@ -137,7 +137,7 @@ export default function MapContainer() {
               data?.images[0] &&
               `
             <div style="display: flex; justify-content: center; align-items: center; background-color: #fff; width: 25px; height: 25px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 5px 1px rgba(255, 255, 255, 0.4); animation: pulse 2s infinite;">
-              <img src="${data?.images[0]}" alt="" style="width: 90%; height: 90%; border-radius: 50%;">
+              <img  loading="lazy" decoding="async" src="${data?.images[0]}" alt="" style="width: 90%; height: 90%; border-radius: 50%;">
             </div>
             <style>
               @keyframes pulse {
@@ -154,7 +154,7 @@ export default function MapContainer() {
             const content = `
             <div style="border-radius: 12px; overflow: hidden; width: 240px; margin-top: 25px; margin-left: 20px;">
               <div style="position: relative; width: 100%; padding-bottom: 100%; overflow: hidden; border-radius: 12px;">
-                <img src="${
+                <img loading="lazy" decoding="async" src="${
                   data?.images[0]
                 }" alt="" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">
                 <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); padding: 20px; display: flex; flex-direction: column;">
@@ -299,7 +299,7 @@ export default function MapContainer() {
                       >
                         {data?.images?.map((item, index) => (
                           <PhotoView src={item} key={index}>
-                            <img src={item} alt="" className="rounded-2xl w-full mb-3 cursor-pointer" />
+                            <img loading="lazy" decoding="async" src={item} alt="" className="rounded-2xl w-full mb-3 cursor-pointer" />
                           </PhotoView>
                         ))}
                       </Masonry>

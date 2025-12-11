@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { IoChevronBack, IoChevronDown, IoChevronForward } from 'react-icons/io5';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import type { Photo } from '@/types/app/home';
 
@@ -36,6 +36,14 @@ const PhotoPreviewModal = ({
   onSelectByIndex,
 }: PhotoPreviewModalProps) => {
   const [isInfoCollapsed, setIsInfoCollapsed] = useState(true);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(true);
+
+  // 每次切换图片时先显示 loading，等图片加载完成再展示
+  useEffect(() => {
+    if (selectedPhoto?.url) {
+      setIsPreviewLoading(true);
+    }
+  }, [selectedPhoto?.url]);
 
   return (
     <AnimatePresence>
@@ -67,7 +75,7 @@ const PhotoPreviewModal = ({
                   className="relative flex-1 rounded-md overflow-hidden"
                 >
                   <div className="relative h-full w-full flex items-center justify-center">
-                    {isImageLoading && (
+                    {(isImageLoading || isPreviewLoading) && (
                       <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-20">
                         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-white"></div>
                       </div>
@@ -93,7 +101,11 @@ const PhotoPreviewModal = ({
                       <img
                         src={selectedPhoto.url}
                         alt={selectedPhoto.title}
+                        loading="lazy"
+                        decoding="async"
                         className="max-h-[72vh] rounded-md shadow-2xl object-contain border border-white/10 bg-black/30"
+                        onLoad={() => setIsPreviewLoading(false)}
+                        onError={() => setIsPreviewLoading(false)}
                       />
 
                       {/* 左右导航按钮 - 相对于图片定位 */}
@@ -207,7 +219,7 @@ const PhotoPreviewModal = ({
                         }`}
                         onClick={() => onSelectByIndex(index)}
                       >
-                        <img src={url} alt={url} className="w-full h-full object-cover" />
+                        <img loading="lazy" decoding="async" src={url} alt={url} className="w-full h-full object-cover" />
                       </button>
                     );
                   })}

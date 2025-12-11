@@ -267,7 +267,7 @@ export default () => {
       {photos.length === 0 && !isLoading ? (
         <div className="min-h-screen flex items-center justify-center">
           <div className="text-center">
-            <img src={NullSvg} alt="空空如也" className="w-56 mb-10" />
+            <img loading="lazy" decoding="async" src={NullSvg} alt="空空如也" className="w-56 mb-10" />
             <Button color="primary" onPress={handleBackToAlbums}>
               空空如也
             </Button>

@@ -23,7 +23,7 @@ export default () => {
   return (
     <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50">
       <div className="flex items-center gap-4 px-5 py-1.5 bg-white/10 text-white rounded-full backdrop-blur-xl border border-white/15 shadow-lg shadow-blue-500/20">
-        <img src={LogoSvg} alt="logo" className="w-6 h-6" />
+        <img loading="lazy" decoding="async" src={LogoSvg} alt="logo" className="w-6 h-6" />
 
         <span className="w-px h-8 bg-white/15" />
 

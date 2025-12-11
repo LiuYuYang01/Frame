@@ -61,6 +61,7 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
             src={album.cover}
             alt={album.name}
             loading="lazy"
+            decoding="async"
             onLoad={handleImageLoad}
             onError={handleImageError}
             className={`w-full h-full object-cover transition-all duration-500 ${
@@ -82,7 +83,7 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
           >
             {album.photos.slice(0, 4).map((photo, idx) => (
               <div key={photo.id || idx} className="relative overflow-hidden rounded-lg bg-gray-900">
-                <img src={photo.url} alt={`${album.name} preview ${idx + 1}`} className="w-full h-full object-cover" />
+                <img loading="lazy" decoding="async" src={photo.url} alt={`${album.name} preview ${idx + 1}`} className="w-full h-full object-cover" />
               </div>
             ))}
           </motion.div>
