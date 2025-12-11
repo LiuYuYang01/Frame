@@ -19,4 +19,3 @@ export interface Footprint {
   /** 创建时间（时间戳） */
   createTime: string;
 }
-
