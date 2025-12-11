@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
+import { IoChevronBack, IoChevronDown, IoChevronForward } from 'react-icons/io5';
+import { useState } from 'react';
 import type { RefObject } from 'react';
 import type { Photo } from '@/types/app/home';
 
@@ -34,6 +35,8 @@ const PhotoPreviewModal = ({
   onNext,
   onSelectByIndex,
 }: PhotoPreviewModalProps) => {
+  const [isInfoCollapsed, setIsInfoCollapsed] = useState(true);
+
   return (
     <AnimatePresence>
       {show && selectedPhoto && currentPhotoIndex !== null && (
@@ -54,51 +57,6 @@ const PhotoPreviewModal = ({
           >
             <div className="flex flex-col gap-3">
               <div className="flex flex-col lg:flex-row gap-3">
-                {/* 图片信息 - 移动端 */}
-                <div className="flex sm:hidden flex-col w-full lg:w-80 rounded-md bg-white/5 border border-white/10 text-white p-4 lg:p-5 gap-4">
-                  <div className="h-32 rounded-md overflow-hidden bg-gray-800/60 border border-white/10 flex items-center justify-center text-sm text-white/70">
-                    {/* 地图占位区域，可接入地图静态图 */}
-                    <span className="tracking-wide">地图预览</span>
-                  </div>
-
-                  <div className="space-y-3 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-white/70">文件名</span>
-                      <span className="font-medium break-all line-clamp-1 max-w-[180px] text-right">
-                        {selectedPhoto.title || '未命名'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-white/70">分辨率</span>
-                      <span className="font-medium">
-                        {selectedPhoto.width} × {selectedPhoto.height}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-white/70">创建时间</span>
-                      <span className="font-medium text-right max-w-[180px] line-clamp-1">
-                        {selectedPhoto.create_time || '—'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-white/70">当前图片</span>
-                      <span className="font-medium">
-                        {currentPhotoIndex + 1} / {photos.length}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col">
-                      <span className="text-white/70">图片介绍</span>
-                      <span className="font-medium pt-2 line-clamp-6 text-gray-500">
-                        {selectedPhoto.description || '—'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
                 {/* 图片预览容器 */}
                 <motion.div
                   key={currentPhotoIndex}
@@ -167,46 +125,62 @@ const PhotoPreviewModal = ({
                 </motion.div>
 
                 {/* 图片信息 - 桌面端 */}
-                <div className="hidden sm:flex flex-col w-full lg:w-80 rounded-md bg-white/5 border border-white/10 text-white p-4 lg:p-5 gap-4">
-                  <div className="h-32 rounded-md overflow-hidden bg-gray-800/60 border border-white/10 flex items-center justify-center text-sm text-white/70">
-                    {/* 地图占位区域，可接入地图静态图 */}
-                    <span className="tracking-wide">地图预览</span>
-                  </div>
+                <div className="flex flex-col w-full lg:w-80 rounded-md bg-white/5 border border-white/10 text-white p-4 lg:p-5 gap-4">
+                  <button
+                    className="lg:hidden flex items-center justify-between text-sm font-medium text-white/80 cursor-pointer"
+                    onClick={() => setIsInfoCollapsed((prev) => !prev)}
+                    aria-expanded={!isInfoCollapsed}
+                  >
+                    <span>图片信息</span>
+                    <span className="flex items-center gap-1 text-xs text-white/60">
+                      {isInfoCollapsed ? '展开' : '收起'}
+                      <IoChevronDown
+                        className={`transition-transform duration-200 ${isInfoCollapsed ? '' : 'rotate-180'}`}
+                      />
+                    </span>
+                  </button>
 
-                  <div className="space-y-3 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-white/70">文件名</span>
-                      <span className="font-medium break-all line-clamp-1 max-w-[180px] text-right">
-                        {selectedPhoto.title || '未命名'}
-                      </span>
+                  <div className={`${isInfoCollapsed ? 'hidden' : 'flex'} lg:flex flex-col gap-4`}>
+                    <div className="h-32 rounded-md overflow-hidden bg-gray-800/60 border border-white/10 flex items-center justify-center text-sm text-white/70">
+                      {/* 地图占位区域，可接入地图静态图 */}
+                      <span className="tracking-wide">地图预览</span>
                     </div>
 
-                    <div className="flex items-center justify-between">
-                      <span className="text-white/70">分辨率</span>
-                      <span className="font-medium">
-                        {selectedPhoto.width} × {selectedPhoto.height}
-                      </span>
-                    </div>
+                    <div className="space-y-3 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">文件名</span>
+                        <span className="font-medium break-all line-clamp-1 max-w-[180px] text-right">
+                          {selectedPhoto.title || '未命名'}
+                        </span>
+                      </div>
 
-                    <div className="flex items-center justify-between">
-                      <span className="text-white/70">创建时间</span>
-                      <span className="font-medium text-right max-w-[180px] line-clamp-1">
-                        {selectedPhoto.create_time || '—'}
-                      </span>
-                    </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">分辨率</span>
+                        <span className="font-medium">
+                          {selectedPhoto.width} × {selectedPhoto.height}
+                        </span>
+                      </div>
 
-                    <div className="flex items-center justify-between">
-                      <span className="text-white/70">当前图片</span>
-                      <span className="font-medium">
-                        {currentPhotoIndex + 1} / {photos.length}
-                      </span>
-                    </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">创建时间</span>
+                        <span className="font-medium text-right max-w-[180px] line-clamp-1">
+                          {selectedPhoto.create_time || '—'}
+                        </span>
+                      </div>
 
-                    <div className="flex flex-col">
-                      <span className="text-white/70">图片介绍</span>
-                      <span className="font-medium pt-2 line-clamp-6 text-gray-500">
-                        {selectedPhoto.description || '—'}
-                      </span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">当前图片</span>
+                        <span className="font-medium">
+                          {currentPhotoIndex + 1} / {photos.length}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col">
+                        <span className="text-white/70">图片介绍</span>
+                        <span className="font-medium pt-2 line-clamp-6 text-gray-500">
+                          {selectedPhoto.description || '—'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
