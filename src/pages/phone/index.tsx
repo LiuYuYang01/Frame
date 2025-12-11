@@ -298,6 +298,52 @@ export default () => {
             >
               <div className="flex flex-col gap-3">
                 <div className="flex flex-col lg:flex-row gap-3">
+                  {/* 图片信息 */}
+                  <div className="flex sm:hidden flex-col w-full lg:w-80 rounded-md bg-white/5 border border-white/10 text-white p-4 lg:p-5 gap-4">
+                    <div className="h-32 rounded-md overflow-hidden bg-gray-800/60 border border-white/10 flex items-center justify-center text-sm text-white/70">
+                      {/* 地图占位区域，可接入地图静态图 */}
+                      <span className="tracking-wide">地图预览</span>
+                    </div>
+
+                    <div className="space-y-3 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">文件名</span>
+                        <span className="font-medium break-all line-clamp-1 max-w-[180px] text-right">
+                          {selectedPhoto.title || '未命名'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">分辨率</span>
+                        <span className="font-medium">
+                          {selectedPhoto.width} × {selectedPhoto.height}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">创建时间</span>
+                        <span className="font-medium text-right max-w-[180px] line-clamp-1">
+                          {selectedPhoto.create_time || '—'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/70">当前图片</span>
+                        <span className="font-medium">
+                          {currentPhotoIndex + 1} / {photos.length}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col">
+                        <span className="text-white/70">图片介绍</span>
+                        <span className="font-medium pt-2 line-clamp-6 text-gray-500">
+                          {selectedPhoto.description || '—'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 图片预览容器 */}
                   <motion.div
                     key={currentPhotoIndex}
                     initial={{ opacity: 0, scale: 0.98 }}
@@ -313,7 +359,7 @@ export default () => {
                         </div>
                       )}
 
-                      {/* 图片包装容器 - 确保按钮在图片范围内 */}
+                      {/* 图片预览 */}
                       <div className="relative inline-block">
                         {/* 关闭按钮 */}
                         <button
@@ -367,7 +413,7 @@ export default () => {
                         )}
 
                         {/* 底部信息栏 */}
-                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-6 pt-24 rounded-b-md">
+                        {/* <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-6 pt-24 rounded-b-md">
                           <motion.div
                             key={currentPhotoIndex}
                             initial={{ opacity: 0, y: 20 }}
@@ -395,12 +441,13 @@ export default () => {
                               </div>
                             </div>
                           </motion.div>
-                        </div>
+                        </div> */}
                       </div>
                     </div>
                   </motion.div>
 
-                  <div className="w-full lg:w-80 rounded-md bg-white/5 border border-white/10 text-white p-4 lg:p-5 flex flex-col gap-4">
+                  {/* 图片信息 */}
+                  <div className="hidden sm:flex flex-col w-full lg:w-80 rounded-md bg-white/5 border border-white/10 text-white p-4 lg:p-5 gap-4">
                     <div className="h-32 rounded-md overflow-hidden bg-gray-800/60 border border-white/10 flex items-center justify-center text-sm text-white/70">
                       {/* 地图占位区域，可接入地图静态图 */}
                       <span className="tracking-wide">地图预览</span>
@@ -445,6 +492,7 @@ export default () => {
                   </div>
                 </div>
 
+                {/* 底部缩略图 */}
                 <div
                   ref={thumbnailContainerRef}
                   className="rounded-md bg-white/5 border border-white/10 p-3 overflow-x-auto scrollbar-thin scrollbar-thumb-white/20"
@@ -458,7 +506,7 @@ export default () => {
                           ref={(el) => {
                             thumbnailRefs.current[index] = el;
                           }}
-                          className={`relative w-[124px] h-[124px] rounded-md overflow-hidden border-2 transition-all duration-200 ${
+                          className={`relative w-[124px] h-[124px] rounded-md overflow-hidden border-2 transition-all duration-200 cursor-pointer ${
                             isActive
                               ? 'border-blue-400 shadow-[0_0_10px_5px_rgba(59,130,246,0.3)]'
                               : 'border-white/10 hover:border-white/30'
