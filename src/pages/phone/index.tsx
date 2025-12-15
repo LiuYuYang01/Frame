@@ -5,7 +5,7 @@ import type { Album } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from '@/pages/album/components/VirtualizedPhotoGrid';
 import { getAlbumListAPI, getAlbumPhotosAPI } from '@/api/album';
 import { mapApiPhotosWithDimensions } from '@/utils/photoMapper';
-import { getThumbnailUrl } from '@/utils/imageOptimizer';
+import { getThumbnailUrl, getOptimizedImageUrl } from '@/utils/imageOptimizer';
 import { motion } from 'framer-motion';
 import { Button } from '@heroui/react';
 import NullSvg from '@/assets/svg/null.svg';
@@ -112,9 +112,21 @@ export default () => {
       setSelectedPhoto(photo);
       setIsImageLoading(true);
 
-      // 预加载图片
+      // 预加载优化后的图片（使用预览尺寸：最大宽度1200px，高度根据宽高比计算）
+      const maxDisplayWidth = 1200;
+      const maxDisplayHeight = typeof window !== 'undefined' ? window.innerHeight * 0.72 : 800;
+      const aspectRatio = photo.height / photo.width;
+      let displayWidth = maxDisplayWidth;
+      let displayHeight = displayWidth * aspectRatio;
+
+      if (displayHeight > maxDisplayHeight) {
+        displayHeight = maxDisplayHeight;
+        displayWidth = displayHeight / aspectRatio;
+      }
+
+      const optimizedUrl = getOptimizedImageUrl(photo.url, Math.ceil(displayWidth), Math.ceil(displayHeight));
       const img = new Image();
-      img.src = photo.url;
+      img.src = optimizedUrl;
 
       await new Promise((resolve) => {
         img.onload = () => {

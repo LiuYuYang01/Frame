@@ -11,7 +11,7 @@ export interface Photo {
   /** 照片高度（像素） */
   height: number;
   /** 照片标题 */
-  title: string;
+  name: string;
   /** 照片日期（格式化后的字符串） */
   create_time: string;
   /** 照片描述 */

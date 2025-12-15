@@ -22,7 +22,7 @@ export const AlbumGrid = memo(({ albums, onAlbumClick }: AlbumGridProps) => {
   }
 
   return (
-    <div className="w-full min-h-screen p-8">
+    <div className="w-full min-h-screen p-8 pt-[100px] sm:pt-8">
       {/* 标题区域 */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}

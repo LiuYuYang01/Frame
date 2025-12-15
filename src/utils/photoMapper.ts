@@ -21,7 +21,7 @@ export const mapApiPhotoToDisplayPhoto = (apiPhoto: ApiPhoto): DisplayPhoto => {
     url: apiPhoto.url,
     width: apiPhoto.width || 1920, // 使用API返回的宽度，如果没有则使用默认值
     height: apiPhoto.height || 1080, // 使用API返回的高度，如果没有则使用默认值
-    title: apiPhoto.name,
+    name: apiPhoto.name,
     create_time: formatDate(apiPhoto.create_time),
     description: apiPhoto.description || '',
   };

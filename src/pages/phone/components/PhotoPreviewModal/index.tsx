@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { IoChevronBack, IoChevronDown, IoChevronForward } from 'react-icons/io5';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import type { RefObject } from 'react';
 import type { Photo } from '@/types/app/home';
+import { getOptimizedImageUrl } from '@/utils/imageOptimizer';
 
 type ThumbnailButtonRefs = { current: (HTMLButtonElement | null)[] };
 
@@ -37,6 +38,29 @@ const PhotoPreviewModal = ({
 }: PhotoPreviewModalProps) => {
   const [isInfoCollapsed, setIsInfoCollapsed] = useState(true);
   const [isPreviewLoading, setIsPreviewLoading] = useState(true);
+
+  // 计算预览图片的优化URL
+  // max-h-[72vh] 表示最大高度为视口高度的72%，假设宽度约为1200px（根据实际显示区域）
+  const optimizedPreviewUrl = useMemo(() => {
+    if (!selectedPhoto) return '';
+    // 根据图片的宽高比和显示区域计算优化尺寸
+    // 假设显示区域最大宽度为1200px，高度为视口高度的72%（约800px）
+    const maxDisplayWidth = 1200;
+    const maxDisplayHeight = typeof window !== 'undefined' ? window.innerHeight * 0.72 : 800;
+
+    // 根据图片宽高比计算实际显示尺寸
+    const aspectRatio = selectedPhoto.height / selectedPhoto.width;
+    let displayWidth = maxDisplayWidth;
+    let displayHeight = displayWidth * aspectRatio;
+
+    // 如果计算出的高度超过最大高度，则按高度缩放
+    if (displayHeight > maxDisplayHeight) {
+      displayHeight = maxDisplayHeight;
+      displayWidth = displayHeight / aspectRatio;
+    }
+
+    return getOptimizedImageUrl(selectedPhoto.url, Math.ceil(displayWidth), Math.ceil(displayHeight));
+  }, [selectedPhoto]);
 
   // 每次切换图片时先显示 loading，等图片加载完成再展示
   useEffect(() => {
@@ -99,8 +123,8 @@ const PhotoPreviewModal = ({
                       </button>
 
                       <img
-                        src={selectedPhoto.url}
-                        alt={selectedPhoto.title}
+                        src={optimizedPreviewUrl}
+                        alt={selectedPhoto.name}
                         loading="lazy"
                         decoding="async"
                         className="max-h-[72vh] rounded-md shadow-2xl object-contain border border-white/10 bg-black/30"
@@ -162,7 +186,7 @@ const PhotoPreviewModal = ({
                       <div className="flex items-center justify-between">
                         <span className="text-white/70">文件名</span>
                         <span className="font-medium break-all line-clamp-1 max-w-[180px] text-right">
-                          {selectedPhoto.title || '未命名'}
+                          {selectedPhoto.name || '未命名'}
                         </span>
                       </div>
 

@@ -35,7 +35,7 @@ export const getOptimizedImageUrl = (originalUrl: string, displayWidth: number, 
  * @returns 缩略图URL
  */
 export const getThumbnailUrl = (originalUrl: string, size: number = 244): string => {
-  return `${originalUrl}?imageView2/w/${size}/h/${size}/q/75`;
+  return `${originalUrl}?imageView2/1/w/${size}/h/${size}/q/75`;
 };
 
 /**
