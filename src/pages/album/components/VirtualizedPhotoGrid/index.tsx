@@ -167,6 +167,8 @@ export const VirtualizedPhotoGrid = memo(({ photos, onPhotoClick }: VirtualizedP
                 onHoverStart={() => handleHoverStart(photo.id)}
                 onHoverEnd={handleHoverEnd}
                 onClick={() => onPhotoClick(photo)}
+                width={layout.width}
+                height={layout.height}
               />
             </div>
           );

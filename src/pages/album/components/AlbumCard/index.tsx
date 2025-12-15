@@ -1,6 +1,7 @@
-import { memo, useState, useCallback } from 'react';
+import { memo, useState, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import type { Album } from '@/types/app/album';
+import { getOptimizedImageUrl, getThumbnailUrl } from '@/utils/imageOptimizer';
 
 interface AlbumCardProps {
   album: Album;
@@ -13,6 +14,12 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+
+  // 封面图片优化：h-64 是 256px，假设宽度约 400px（响应式，取一个合理的值）
+  const optimizedCoverUrl = useMemo(() => {
+    if (!album.cover) return '';
+    return getOptimizedImageUrl(album.cover, 400, 256);
+  }, [album.cover]);
 
   const handleImageLoad = useCallback(() => {
     setImageLoaded(true);
@@ -56,9 +63,9 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
           </div>
         )}
 
-        {!imageError && album.cover && (
+        {!imageError && album.cover && optimizedCoverUrl && (
           <img
-            src={album.cover}
+            src={optimizedCoverUrl}
             alt={album.name}
             loading="lazy"
             decoding="async"
@@ -81,11 +88,21 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
             transition={{ duration: 0.3 }}
             className="absolute inset-0 grid grid-cols-2 gap-1 p-1"
           >
-            {album.photos.slice(0, 4).map((photo, idx) => (
-              <div key={photo.id || idx} className="relative overflow-hidden rounded-lg bg-gray-900">
-                <img loading="lazy" decoding="async" src={photo.url} alt={`${album.name} preview ${idx + 1}`} className="w-full h-full object-cover" />
-              </div>
-            ))}
+            {album.photos.slice(0, 4).map((photo, idx) => {
+              // 预览网格中的小图片使用缩略图优化（100x100足够清晰）
+              const previewUrl = getThumbnailUrl(photo.url, 100);
+              return (
+                <div key={photo.id || idx} className="relative overflow-hidden rounded-lg bg-gray-900">
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={previewUrl}
+                    alt={`${album.name} preview ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              );
+            })}
           </motion.div>
         )}
       </div>

@@ -5,6 +5,7 @@ import type { Album } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from '@/pages/album/components/VirtualizedPhotoGrid';
 import { getAlbumListAPI, getAlbumPhotosAPI } from '@/api/album';
 import { mapApiPhotosWithDimensions } from '@/utils/photoMapper';
+import { getThumbnailUrl } from '@/utils/imageOptimizer';
 import { motion } from 'framer-motion';
 import { Button } from '@heroui/react';
 import NullSvg from '@/assets/svg/null.svg';
@@ -68,7 +69,7 @@ export default () => {
         page: 1,
         limit: 99999,
       });
-      setThumbnails(data.result.map((item) => item.url + '?imageView2/1/w/244/h/244'));
+      setThumbnails(data.result.map((item) => getThumbnailUrl(item.url, 244)));
 
       // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Photo[]>>
       if (code === 200 && data) {
