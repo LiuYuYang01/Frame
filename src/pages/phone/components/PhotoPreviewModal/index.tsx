@@ -190,7 +190,7 @@ const PhotoPreviewModal = ({
                       <div className="flex flex-col">
                         <span className="text-white/70">图片介绍</span>
                         <span className="font-medium pt-2 line-clamp-6 text-gray-500">
-                          {selectedPhoto.description || '—'}
+                          {selectedPhoto.description || '暂无介绍......'}
                         </span>
                       </div>
                     </div>
@@ -219,7 +219,13 @@ const PhotoPreviewModal = ({
                         }`}
                         onClick={() => onSelectByIndex(index)}
                       >
-                        <img loading="lazy" decoding="async" src={url} alt={url} className="w-full h-full object-cover" />
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          src={url}
+                          alt={url}
+                          className="w-full h-full object-cover"
+                        />
                       </button>
                     );
                   })}

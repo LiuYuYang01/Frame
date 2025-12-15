@@ -1,8 +1,4 @@
 // 足迹相关类型定义
-
-/**
- * 足迹类型
- */
 export interface Footprint {
   /** 足迹 ID */
   id: number;
