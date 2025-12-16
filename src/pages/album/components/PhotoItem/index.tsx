@@ -124,7 +124,7 @@ export const PhotoItem = memo(
           <img
             ref={imgRef}
             src={shouldLoad ? optimizedImageUrl : undefined}
-            alt={photo.title}
+            alt={photo.name}
             loading="lazy"
             decoding="async"
             onLoad={handleImageLoad}
@@ -157,7 +157,7 @@ export const PhotoItem = memo(
                 transition={{ duration: 0.3, delay: 0.2 }}
                 className="text-white font-bold text-lg mb-2 break-all w-[95%] line-clamp-1"
               >
-                {photo.title}
+                {photo.name}
               </motion.h3>
 
               {/* 文件信息 */}

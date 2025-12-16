@@ -5,7 +5,7 @@ import type { Album } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from '@/pages/album/components/VirtualizedPhotoGrid';
 import { getAlbumListAPI, getAlbumPhotosAPI } from '@/api/album';
 import { mapApiPhotosWithDimensions } from '@/utils/photoMapper';
-import { getThumbnailUrl, getOptimizedImageUrl } from '@/utils/imageOptimizer';
+import { getThumbnailUrl } from '@/utils/imageOptimizer';
 import { motion } from 'framer-motion';
 import { Button } from '@heroui/react';
 import NullSvg from '@/assets/svg/null.svg';
@@ -20,7 +20,6 @@ export default () => {
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [isImageLoading, setIsImageLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const thumbnailRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const thumbnailContainerRef = useRef<HTMLDivElement>(null);
@@ -104,40 +103,13 @@ export default () => {
     navigate('/');
   }, [navigate]);
 
-  // 处理图片点击
+  // 处理图片点击 - 立即显示模态框，不等待图片加载
   const handlePhotoClick = useCallback(
-    async (photo: Photo) => {
+    (photo: Photo) => {
       const index = photos.findIndex((p) => p.id === photo.id);
       setCurrentPhotoIndex(index);
       setSelectedPhoto(photo);
-      setIsImageLoading(true);
-
-      // 预加载优化后的图片（使用预览尺寸：最大宽度1200px，高度根据宽高比计算）
-      const maxDisplayWidth = 1200;
-      const maxDisplayHeight = typeof window !== 'undefined' ? window.innerHeight * 0.72 : 800;
-      const aspectRatio = photo.height / photo.width;
-      let displayWidth = maxDisplayWidth;
-      let displayHeight = displayWidth * aspectRatio;
-
-      if (displayHeight > maxDisplayHeight) {
-        displayHeight = maxDisplayHeight;
-        displayWidth = displayHeight / aspectRatio;
-      }
-
-      const optimizedUrl = getOptimizedImageUrl(photo.url, Math.ceil(displayWidth), Math.ceil(displayHeight));
-      const img = new Image();
-      img.src = optimizedUrl;
-
-      await new Promise((resolve) => {
-        img.onload = () => {
-          resolve(true);
-        };
-        img.onerror = () => {
-          resolve(false);
-        };
-      });
-
-      setIsImageLoading(false);
+      // 立即显示模态框，让模态框内部处理图片加载状态
       setShowModal(true);
     },
     [photos]
@@ -296,7 +268,6 @@ export default () => {
         currentPhotoIndex={currentPhotoIndex}
         photos={photos}
         thumbnails={thumbnails}
-        isImageLoading={isImageLoading}
         thumbnailRefs={thumbnailRefs}
         thumbnailContainerRef={thumbnailContainerRef}
         onClose={closeModal}

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { IoChevronBack, IoChevronDown, IoChevronForward } from 'react-icons/io5';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { Photo } from '@/types/app/home';
 import { getOptimizedImageUrl } from '@/utils/imageOptimizer';
@@ -13,7 +13,6 @@ interface PhotoPreviewModalProps {
   currentPhotoIndex: number | null;
   photos: Photo[];
   thumbnails: string[];
-  isImageLoading: boolean;
   thumbnailRefs: ThumbnailButtonRefs;
   thumbnailContainerRef: RefObject<HTMLDivElement | null>;
   onClose: () => void;
@@ -28,7 +27,6 @@ const PhotoPreviewModal = ({
   currentPhotoIndex,
   photos,
   thumbnails,
-  isImageLoading,
   thumbnailRefs,
   thumbnailContainerRef,
   onClose,
@@ -38,6 +36,22 @@ const PhotoPreviewModal = ({
 }: PhotoPreviewModalProps) => {
   const [isInfoCollapsed, setIsInfoCollapsed] = useState(true);
   const [isPreviewLoading, setIsPreviewLoading] = useState(true);
+  const [prevIndex, setPrevIndex] = useState<number | null>(null);
+  const [isHoveringImage, setIsHoveringImage] = useState(false);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+
+  // 触摸滑动相关状态
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchStartTimeRef = useRef<number | null>(null);
+
+  // 计算当前切换方向
+  const direction = useMemo(() => {
+    if (currentPhotoIndex === null || prevIndex === null) {
+      return 0;
+    }
+    const diff = currentPhotoIndex - prevIndex;
+    return diff > 0 ? 1 : diff < 0 ? -1 : 0;
+  }, [currentPhotoIndex, prevIndex]);
 
   // 计算预览图片的优化URL
   // max-h-[72vh] 表示最大高度为视口高度的72%，假设宽度约为1200px（根据实际显示区域）
@@ -62,12 +76,119 @@ const PhotoPreviewModal = ({
     return getOptimizedImageUrl(selectedPhoto.url, Math.ceil(displayWidth), Math.ceil(displayHeight));
   }, [selectedPhoto]);
 
-  // 每次切换图片时先显示 loading，等图片加载完成再展示
+  // 预加载相邻图片
   useEffect(() => {
+    if (currentPhotoIndex === null || photos.length === 0) return;
+
+    const preloadImages = [];
+
+    // 预加载下一张
+    if (currentPhotoIndex < photos.length - 1) {
+      const nextPhoto = photos[currentPhotoIndex + 1];
+      const maxDisplayWidth = 1200;
+      const maxDisplayHeight = typeof window !== 'undefined' ? window.innerHeight * 0.72 : 800;
+      const aspectRatio = nextPhoto.height / nextPhoto.width;
+      let displayWidth = maxDisplayWidth;
+      let displayHeight = displayWidth * aspectRatio;
+      if (displayHeight > maxDisplayHeight) {
+        displayHeight = maxDisplayHeight;
+        displayWidth = displayHeight / aspectRatio;
+      }
+      const nextUrl = getOptimizedImageUrl(nextPhoto.url, Math.ceil(displayWidth), Math.ceil(displayHeight));
+      preloadImages.push(nextUrl);
+    }
+
+    // 预加载上一张
+    if (currentPhotoIndex > 0) {
+      const prevPhoto = photos[currentPhotoIndex - 1];
+      const maxDisplayWidth = 1200;
+      const maxDisplayHeight = typeof window !== 'undefined' ? window.innerHeight * 0.72 : 800;
+      const aspectRatio = prevPhoto.height / prevPhoto.width;
+      let displayWidth = maxDisplayWidth;
+      let displayHeight = displayWidth * aspectRatio;
+      if (displayHeight > maxDisplayHeight) {
+        displayHeight = maxDisplayHeight;
+        displayWidth = displayHeight / aspectRatio;
+      }
+      const prevUrl = getOptimizedImageUrl(prevPhoto.url, Math.ceil(displayWidth), Math.ceil(displayHeight));
+      preloadImages.push(prevUrl);
+    }
+
+    // 预加载图片
+    preloadImages.forEach((url) => {
+      const img = new Image();
+      img.src = url;
+    });
+  }, [currentPhotoIndex, photos]);
+
+  // 更新 prevIndex 并设置加载状态
+  useEffect(() => {
+    if (currentPhotoIndex !== null) {
+      setPrevIndex(currentPhotoIndex);
+    }
+
     if (selectedPhoto?.url) {
       setIsPreviewLoading(true);
     }
-  }, [selectedPhoto?.url]);
+  }, [currentPhotoIndex, selectedPhoto?.url]);
+
+  // 触摸事件处理函数
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    touchStartTimeRef.current = Date.now();
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    // 阻止默认滚动行为，避免与页面滚动冲突
+    if (touchStartRef.current) {
+      const touch = e.touches[0];
+      const deltaX = Math.abs(touch.clientX - touchStartRef.current.x);
+      const deltaY = Math.abs(touch.clientY - touchStartRef.current.y);
+
+      // 如果是水平滑动，阻止垂直滚动
+      if (deltaX > deltaY && deltaX > 10) {
+        e.preventDefault();
+      }
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || touchStartTimeRef.current === null || currentPhotoIndex === null) {
+      return;
+    }
+
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - touchStartRef.current.x;
+    const deltaY = touch.clientY - touchStartRef.current.y;
+    const deltaTime = Date.now() - touchStartTimeRef.current;
+    const absDeltaX = Math.abs(deltaX);
+    const absDeltaY = Math.abs(deltaY);
+
+    // 滑动阈值：水平滑动距离大于50px，且水平滑动距离大于垂直滑动距离的2倍
+    // 或者快速滑动（时间小于300ms且距离大于30px）
+    const isHorizontalSwipe = absDeltaX > absDeltaY * 2;
+    const isQuickSwipe = deltaTime < 300 && absDeltaX > 30;
+    const isLongSwipe = absDeltaX > 50;
+
+    if ((isHorizontalSwipe && isLongSwipe) || (isHorizontalSwipe && isQuickSwipe)) {
+      if (deltaX > 0) {
+        // 向右滑动，显示上一张
+        if (currentPhotoIndex > 0) {
+          onPrevious();
+        }
+      } else {
+        // 向左滑动，显示下一张
+        if (currentPhotoIndex < photos.length - 1) {
+          onNext();
+        }
+      }
+    }
+
+    // 重置触摸状态
+    touchStartRef.current = null;
+    touchStartTimeRef.current = null;
+  };
 
   return (
     <AnimatePresence>
@@ -90,75 +211,125 @@ const PhotoPreviewModal = ({
             <div className="flex flex-col gap-3">
               <div className="flex flex-col lg:flex-row gap-3">
                 {/* 图片预览容器 */}
-                <motion.div
-                  key={currentPhotoIndex}
-                  initial={{ opacity: 0, scale: 0.98 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.98 }}
-                  transition={{ duration: 0.25, ease: 'easeInOut' }}
-                  className="relative flex-1 rounded-md overflow-hidden"
-                >
-                  <div className="relative h-full w-full flex items-center justify-center">
-                    {(isImageLoading || isPreviewLoading) && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-20">
-                        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-white"></div>
-                      </div>
+                <div className="relative flex-1 rounded-md overflow-hidden">
+                  <div
+                    className="relative h-full w-full flex items-center justify-center touch-none"
+                    onMouseEnter={() => setIsHoveringImage(true)}
+                    onMouseLeave={() => setIsHoveringImage(false)}
+                    onTouchStart={handleTouchStart}
+                    onTouchMove={handleTouchMove}
+                    onTouchEnd={handleTouchEnd}
+                  >
+                    {/* 关闭按钮 */}
+                    <button
+                      className="absolute top-4 right-4 z-30 p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                      onClick={onClose}
+                    >
+                      <svg
+                        className="sm:w-6 sm:h-6 w-4 h-4 text-white"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+
+                    {/* 图片预览 - 使用 AnimatePresence 实现流畅切换 */}
+                    <AnimatePresence mode="wait">
+                      {selectedPhoto && currentPhotoIndex !== null && (
+                        <motion.div
+                          key={currentPhotoIndex}
+                          initial={{
+                            opacity: 0,
+                            x: direction === 1 ? 50 : direction === -1 ? -50 : 0,
+                            scale: 0.95,
+                          }}
+                          animate={{ opacity: 1, x: 0, scale: 1 }}
+                          exit={{
+                            opacity: 0,
+                            x: direction === 1 ? -50 : direction === -1 ? 50 : 0,
+                            scale: 0.95,
+                          }}
+                          transition={{
+                            duration: 0.3,
+                            ease: [0.4, 0, 0.2, 1],
+                          }}
+                          className="relative inline-block"
+                        >
+                          {/* 加载状态 */}
+                          <AnimatePresence>
+                            {isPreviewLoading && (
+                              <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 0.2 }}
+                                className="absolute inset-0 flex items-center justify-center bg-black/50 z-20 rounded-md"
+                              >
+                                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-white"></div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+
+                          <img
+                            ref={imageRef}
+                            src={optimizedPreviewUrl}
+                            alt={selectedPhoto.name}
+                            loading="eager"
+                            decoding="async"
+                            className="max-h-[72vh] rounded-md shadow-2xl object-contain border border-white/10 bg-black/30 cursor-pointer"
+                            onLoad={() => {
+                              setIsPreviewLoading(false);
+                            }}
+                            onError={() => {
+                              setIsPreviewLoading(false);
+                            }}
+                            style={{
+                              opacity: isPreviewLoading ? 0 : 1,
+                              transition: 'opacity 0.2s ease-in-out',
+                            }}
+                          />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {/* 左右导航按钮 - 相对于图片定位 */}
+                    {currentPhotoIndex !== null && currentPhotoIndex > 0 && (
+                      <motion.button
+                        initial={{ opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: isHoveringImage ? 1 : 0, scale: 1 }}
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
+                        transition={{ duration: 0.2 }}
+                        className="flex justify-center items-center absolute left-4 top-1/2 z-20 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPrevious();
+                        }}
+                      >
+                        <IoChevronBack className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
+                      </motion.button>
                     )}
 
-                    {/* 图片预览 */}
-                    <div className="relative inline-block">
-                      {/* 关闭按钮 */}
-                      <button
-                        className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                        onClick={onClose}
+                    {currentPhotoIndex !== null && currentPhotoIndex < photos.length - 1 && (
+                      <motion.button
+                        initial={{ opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: isHoveringImage ? 1 : 0, scale: 1 }}
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
+                        transition={{ duration: 0.2 }}
+                        className="flex justify-center items-center absolute right-4 top-1/2 z-20 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onNext();
+                        }}
                       >
-                        <svg
-                          className="sm:w-6 sm:h-6 w-4 h-4 text-white"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      </button>
-
-                      <img
-                        src={optimizedPreviewUrl}
-                        alt={selectedPhoto.name}
-                        loading="lazy"
-                        decoding="async"
-                        className="max-h-[72vh] rounded-md shadow-2xl object-contain border border-white/10 bg-black/30"
-                        onLoad={() => setIsPreviewLoading(false)}
-                        onError={() => setIsPreviewLoading(false)}
-                      />
-
-                      {/* 左右导航按钮 - 相对于图片定位 */}
-                      {currentPhotoIndex > 0 && (
-                        <button
-                          className="flex justify-center items-center absolute left-4 top-1/2 z-20 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onPrevious();
-                          }}
-                        >
-                          <IoChevronBack className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
-                        </button>
-                      )}
-
-                      {currentPhotoIndex < photos.length - 1 && (
-                        <button
-                          className="flex justify-center items-center absolute right-4 top-1/2 z-20 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onNext();
-                          }}
-                        >
-                          <IoChevronForward className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
-                        </button>
-                      )}
-                    </div>
+                        <IoChevronForward className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
+                      </motion.button>
+                    )}
                   </div>
-                </motion.div>
+                </div>
 
                 {/* 图片信息 - 桌面端 */}
                 <div className="flex flex-col w-full lg:w-80 rounded-md bg-white/5 border border-white/10 text-white p-4 lg:p-5 gap-4">
