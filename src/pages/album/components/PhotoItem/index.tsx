@@ -15,7 +15,7 @@ interface PhotoItemProps {
 }
 
 // 单个照片组件 - 使用memo优化
-export const PhotoItem = memo(
+export default memo(
   ({ photo, index, hoveredId, onHoverStart, onHoverEnd, onClick, width, height }: PhotoItemProps) => {
     const [imageLoaded, setImageLoaded] = useState(false);
     const [imageError, setImageError] = useState(false);
@@ -179,5 +179,3 @@ export const PhotoItem = memo(
     );
   }
 );
-
-PhotoItem.displayName = 'PhotoItem';

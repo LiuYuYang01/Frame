@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo, useCallback, memo, useEffect } from 'react';
 import type { Photo } from '@/types/app/home';
-import { PhotoItem } from '../PhotoItem';
+import PhotoItem from '../PhotoItem';
 
 interface VirtualizedPhotoGridProps {
   photos: Photo[];

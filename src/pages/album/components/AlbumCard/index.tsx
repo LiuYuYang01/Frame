@@ -1,4 +1,4 @@
-import { memo, useState, useCallback, useMemo } from 'react';
+import { memo, useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import type { Album } from '@/types/app/album';
 import { getOptimizedImageUrl, getThumbnailUrl } from '@/utils/imageOptimizer';
@@ -15,19 +15,11 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
   const [imageError, setImageError] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
-  // 封面图片优化：h-64 是 256px，假设宽度约 400px（响应式，取一个合理的值）
+  // 封面图片优化
   const optimizedCoverUrl = useMemo(() => {
     if (!album.cover) return '';
     return getOptimizedImageUrl(album.cover, 400, 256);
   }, [album.cover]);
-
-  const handleImageLoad = useCallback(() => {
-    setImageLoaded(true);
-  }, []);
-
-  const handleImageError = useCallback(() => {
-    setImageError(true);
-  }, []);
 
   return (
     <motion.div
@@ -69,8 +61,8 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
             alt={album.name}
             loading="lazy"
             decoding="async"
-            onLoad={handleImageLoad}
-            onError={handleImageError}
+            onLoad={() => setImageLoaded(true)}
+            onError={() => setImageError(true)}
             className={`w-full h-full object-cover transition-all duration-500 ${
               imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-110'
             } ${isHovered ? 'scale-110' : 'scale-100'}`}
