@@ -4,8 +4,10 @@
 export interface Photo {
   /** 照片 ID */
   id: number;
-  /** 照片源 URL */
+  /** 列表展示 URL（缩略图） */
   url: string;
+  /** 原图 URL */
+  original_url?: string;
   /** 照片宽度（像素） */
   width: number;
   /** 照片高度（像素） */

@@ -1,38 +1,49 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import type { Photo } from '@/types/app/home';
 import type { Album } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from '@/pages/album/components/VirtualizedPhotoGrid';
 import { getAlbumListAPI, getAlbumPhotosAPI } from '@/api/album';
-import { mapApiPhotosWithDimensions } from '@/utils/photoMapper';
+import { mapApiPhotosToDisplayPhotos } from '@/utils/photoMapper';
+import { getPreviewImageUrl } from '@/utils/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
 import { BsCalendar } from 'react-icons/bs';
 import { Button } from '@heroui/react';
 import NullSvg from '@/assets/svg/null.svg';
 
+const PHOTOS_PAGE_SIZE = 40;
+
+const getPreviewUrl = (photo: Photo) => getPreviewImageUrl(photo.url, photo.original_url);
+
 export default () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [album, setAlbum] = useState<Album | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [photosTotal, setPhotosTotal] = useState(0);
+  const [photosPage, setPhotosPage] = useState(1);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [isImageLoading, setIsImageLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
 
-  // 获取相册信息
+  const hasMore = photos.length < photosTotal;
+
   const getAlbumInfo = async (albumId: number) => {
     try {
       const response = await getAlbumListAPI({
         page: 1,
         limit: 100,
+        scene: 'cover',
       });
       if (response.code === 200 && response.data) {
         const albumList = response.data.result || [];
 
-        // 如果是全部相册（id为0），创建一个特殊的相册对象
         if (albumId === 0) {
           const allAlbum: Album = {
             id: 0,
@@ -40,11 +51,10 @@ export default () => {
             cover: albumList[0]?.cover || '',
             create_time: new Date().toISOString(),
             photos: [],
-            photo_count: albumList.reduce((sum: number, album: Album) => sum + (album.photo_count || 0), 0),
+            photo_count: albumList.reduce((sum: number, item: Album) => sum + (item.photo_count || 0), 0),
           };
           setAlbum(allAlbum);
         } else {
-          // 查找指定相册
           const foundAlbum = albumList.find((a: Album) => a.id === albumId);
           if (foundAlbum) {
             setAlbum(foundAlbum);
@@ -56,102 +66,120 @@ export default () => {
     }
   };
 
-  // 获取指定相册的照片
-  const getAlbumPhotoList = async (albumId: number) => {
-    try {
+  const loadPhotos = async (albumId: number, page: number, append = false) => {
+    if (append) {
+      if (loadingMoreRef.current) return;
+      loadingMoreRef.current = true;
+      setIsLoadingMore(true);
+    } else {
       setIsLoading(true);
+    }
 
+    try {
       const response = await getAlbumPhotosAPI(albumId, {
-        page: 1,
-        limit: 99999,
+        page,
+        limit: PHOTOS_PAGE_SIZE,
+        scene: 'grid',
       });
 
-      // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Photo[]>>
       if (response.code === 200 && response.data) {
-        // 将API返回的照片转换为展示格式，并加载真实尺寸
-        const displayPhotos = await mapApiPhotosWithDimensions(response.data.result || []);
-        setPhotos(displayPhotos);
+        const displayPhotos = mapApiPhotosToDisplayPhotos(response.data.result || []);
+        setPhotosTotal(response.data.total || 0);
+        setPhotosPage(page);
+        setPhotos((prev) => (append ? [...prev, ...displayPhotos] : displayPhotos));
       } else {
-        console.error('获取相册照片失败:', response.message || '未知错误');
-        setPhotos([]);
+        if (!append) {
+          setPhotos([]);
+          setPhotosTotal(0);
+        }
       }
     } catch (error) {
       console.error('获取相册照片失败:', error);
-      setPhotos([]);
+      if (!append) {
+        setPhotos([]);
+        setPhotosTotal(0);
+      }
     } finally {
-      setIsLoading(false);
+      if (append) {
+        loadingMoreRef.current = false;
+        setIsLoadingMore(false);
+      } else {
+        setIsLoading(false);
+      }
     }
   };
 
-  // 初始化数据
+  const handleLoadMore = useCallback(() => {
+    if (!id || !hasMore || isLoading || isLoadingMore) return;
+    const albumId = parseInt(id, 10);
+    if (isNaN(albumId)) return;
+    loadPhotos(albumId, photosPage + 1, true);
+  }, [id, hasMore, isLoading, isLoadingMore, photosPage]);
+
   useEffect(() => {
     if (id !== undefined) {
       const albumId = parseInt(id, 10);
       if (!isNaN(albumId)) {
+        setPhotos([]);
+        setPhotosPage(1);
+        setPhotosTotal(0);
         getAlbumInfo(albumId);
-        getAlbumPhotoList(albumId);
+        loadPhotos(albumId, 1, false);
       }
     }
   }, [id]);
 
-  // 返回相册列表
   const handleBackToAlbums = useCallback(() => {
     navigate('/');
   }, [navigate]);
 
-  // 处理图片点击
+  const openPreview = useCallback(async (photo: Photo, index: number) => {
+    const url = getPreviewUrl(photo);
+    setCurrentPhotoIndex(index);
+    setSelectedPhoto(photo);
+    setPreviewUrl(url);
+    setIsImageLoading(true);
+
+    const img = new Image();
+    img.src = url;
+    await new Promise((resolve) => {
+      img.onload = () => resolve(true);
+      img.onerror = () => resolve(false);
+    });
+
+    setIsImageLoading(false);
+    setShowModal(true);
+  }, []);
+
   const handlePhotoClick = useCallback(
-    async (photo: Photo) => {
+    (photo: Photo) => {
       const index = photos.findIndex((p) => p.id === photo.id);
-      setCurrentPhotoIndex(index);
-      setSelectedPhoto(photo);
-      setIsImageLoading(true);
-
-      // 预加载图片
-      const img = new Image();
-      img.src = photo.url;
-
-      await new Promise((resolve) => {
-        img.onload = () => {
-          resolve(true);
-        };
-        img.onerror = () => {
-          resolve(false);
-        };
-      });
-
-      setIsImageLoading(false);
-      setShowModal(true);
+      openPreview(photo, index);
     },
-    [photos]
+    [photos, openPreview],
   );
 
-  // 切换到上一张图片
   const handlePrevious = useCallback(() => {
     if (currentPhotoIndex === null || currentPhotoIndex <= 0) return;
     const newIndex = currentPhotoIndex - 1;
-    setCurrentPhotoIndex(newIndex);
-    setSelectedPhoto(photos[newIndex]);
-  }, [currentPhotoIndex, photos]);
+    openPreview(photos[newIndex], newIndex);
+  }, [currentPhotoIndex, photos, openPreview]);
 
-  // 切换到下一张图片
   const handleNext = useCallback(() => {
     if (currentPhotoIndex === null || currentPhotoIndex >= photos.length - 1) return;
     const newIndex = currentPhotoIndex + 1;
-    setCurrentPhotoIndex(newIndex);
-    setSelectedPhoto(photos[newIndex]);
-  }, [currentPhotoIndex, photos]);
+    openPreview(photos[newIndex], newIndex);
+  }, [currentPhotoIndex, photos, openPreview]);
 
-  // 关闭模态框
   const closeModal = useCallback(() => {
     setShowModal(false);
     setTimeout(() => {
       setSelectedPhoto(null);
+      setPreviewUrl('');
       setCurrentPhotoIndex(null);
     }, 300);
   }, []);
 
-  // 键盘快捷键支持
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!showModal) return;
@@ -178,8 +206,7 @@ export default () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
-      {/* 加载状态 */}
-      {isLoading && (
+      {isLoading && photos.length === 0 && (
         <div className="fixed inset-0 bg-white/10 hover:bg-white/20 backdrop-blur-md flex items-center justify-center z-50">
           <div className="rounded-2xl p-8 flex flex-col items-center gap-4">
             <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
@@ -188,7 +215,6 @@ export default () => {
         </div>
       )}
 
-      {/* 返回按钮 */}
       <motion.button
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
@@ -196,18 +222,12 @@ export default () => {
         onClick={handleBackToAlbums}
         className="fixed top-8 left-8 z-40 flex items-center gap-2 hover:bg-white/20 backdrop-blur-md text-white px-6 py-3 rounded-full transition-all duration-300 border border-white/20 group cursor-pointer"
       >
-        <svg
-          className="w-5 h-5 transition-transform group-hover:-translate-x-1"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
+        <svg className="w-5 h-5 transition-transform group-hover:-translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
         </svg>
         <span className="hidden md:inline font-medium">返回相册列表</span>
       </motion.button>
 
-      {/* 相册标题 */}
       {album && photos.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -216,12 +236,14 @@ export default () => {
         >
           <div className="flex items-center gap-3">
             <h2 className="text-white text-xl font-bold">{album.name}</h2>
-            <span className="text-gray-300 text-sm">{photos.length} 张照片</span>
+            <span className="text-gray-300 text-sm">
+              {photos.length}
+              {photosTotal > photos.length ? ` / ${photosTotal}` : ''} 张照片
+            </span>
           </div>
         </motion.div>
       )}
 
-      {/* 照片墙或空状态 */}
       {photos.length === 0 && !isLoading ? (
         <div className="min-h-screen flex items-center justify-center">
           <div className="text-center">
@@ -232,10 +254,9 @@ export default () => {
           </div>
         </div>
       ) : (
-        <VirtualizedPhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
+        <VirtualizedPhotoGrid photos={photos} onPhotoClick={handlePhotoClick} onReachEnd={handleLoadMore} hasMore={hasMore} isLoadingMore={isLoadingMore} />
       )}
 
-      {/* 照片预览模态框 */}
       <AnimatePresence>
         {showModal && selectedPhoto && currentPhotoIndex !== null && (
           <motion.div
@@ -268,13 +289,8 @@ export default () => {
                     </div>
                   )}
 
-                  <img
-                    src={selectedPhoto.url}
-                    alt={selectedPhoto.title}
-                    className="max-w-full max-h-[95vh] w-auto h-auto block object-contain"
-                  />
+                  <img src={previewUrl} alt={selectedPhoto.title} className="max-w-full max-h-[95vh] w-auto h-auto block object-contain" />
 
-                  {/* 导航按钮 */}
                   {currentPhotoIndex > 0 && (
                     <button
                       className="flex justify-center items-center absolute left-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
@@ -299,21 +315,11 @@ export default () => {
                     </button>
                   )}
 
-                  {/* 照片信息 */}
                   <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent p-6 pt-20">
-                    <motion.div
-                      key={currentPhotoIndex}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.3, delay: 0.2 }}
-                    >
-                      <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">
-                        {selectedPhoto.title}
-                      </h3>
+                    <motion.div key={currentPhotoIndex} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.2 }}>
+                      <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">{selectedPhoto.title}</h3>
 
-                      {selectedPhoto.description && (
-                        <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>
-                      )}
+                      {selectedPhoto.description && <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>}
 
                       <div className="flex items-center gap-4 text-gray-300">
                         <div className="flex items-center gap-2">
@@ -324,23 +330,17 @@ export default () => {
                           {selectedPhoto.width} × {selectedPhoto.height}
                         </div>
                         <div className="text-sm text-gray-400">
-                          {currentPhotoIndex + 1} / {photos.length}
+                          {currentPhotoIndex + 1} / {photosTotal || photos.length}
                         </div>
                       </div>
                     </motion.div>
                   </div>
 
-                  {/* 关闭按钮 */}
                   <button
                     className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
                     onClick={closeModal}
                   >
-                    <svg
-                      className="sm:w-6 sm:h-6 w-4 h-4 text-white"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
+                    <svg className="sm:w-6 sm:h-6 w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   </button>

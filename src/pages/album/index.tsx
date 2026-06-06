@@ -17,6 +17,7 @@ export default () => {
       const response = await getAlbumListAPI({
         page: 1,
         limit: 100,
+        scene: 'cover',
       });
       if (response.code === 200 && response.data) {
         const albumList = response.data.result || [];

@@ -1,6 +1,7 @@
 import { memo, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import type { Album } from '@/types/app/album';
+import { getCoverImageUrl } from '@/utils/image';
 
 interface AlbumCardProps {
   album: Album;
@@ -58,7 +59,7 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
 
         {!imageError && album.cover && (
           <img
-            src={album.cover}
+            src={getCoverImageUrl(album.cover)}
             alt={album.name}
             loading="lazy"
             onLoad={handleImageLoad}
