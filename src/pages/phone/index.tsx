@@ -1,11 +1,11 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, type CSSProperties } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import type { Photo } from '@/types/app/home';
 import type { Album } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from '@/pages/album/components/VirtualizedPhotoGrid';
 import { getAlbumListAPI, getAlbumPhotosAPI } from '@/api/album';
 import { mapApiPhotosToDisplayPhotos } from '@/utils/photoMapper';
-import { getPreviewImageUrl } from '@/utils/image';
+import { getGridImageUrl, getPreviewImageUrl } from '@/utils/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
 import { BsCalendar } from 'react-icons/bs';
@@ -15,6 +15,19 @@ import NullSvg from '@/assets/svg/null.svg';
 const PHOTOS_PAGE_SIZE = 40;
 
 const getPreviewUrl = (photo: Photo) => getPreviewImageUrl(photo.url, photo.original_url);
+const getPlaceholderUrl = (photo: Photo) => getGridImageUrl(photo.url, photo.original_url);
+
+/** 按视口与照片比例计算预览框尺寸，横图尽量占满屏幕 */
+const getPreviewBoxStyle = (width: number, height: number): CSSProperties => {
+  const isLandscape = width >= height;
+  const maxWidth = isLandscape ? '92vw' : '88vw';
+  const maxHeight = isLandscape ? '82vh' : '88vh';
+
+  return {
+    width: `min(${maxWidth}, calc(${maxHeight} * ${width} / ${height}))`,
+    height: `min(${maxHeight}, calc(${maxWidth} * ${height} / ${width}))`,
+  };
+};
 
 export default () => {
   const { id } = useParams<{ id: string }>();
@@ -25,9 +38,10 @@ export default () => {
   const [photosPage, setPhotosPage] = useState(1);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [placeholderUrl, setPlaceholderUrl] = useState('');
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [isImageLoading, setIsImageLoading] = useState(false);
+  const [isPreviewLoaded, setIsPreviewLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const loadingMoreRef = useRef(false);
@@ -133,23 +147,39 @@ export default () => {
     navigate('/');
   }, [navigate]);
 
-  const openPreview = useCallback(async (photo: Photo, index: number) => {
-    const url = getPreviewUrl(photo);
+  const openPreview = useCallback((photo: Photo, index: number) => {
     setCurrentPhotoIndex(index);
     setSelectedPhoto(photo);
-    setPreviewUrl(url);
-    setIsImageLoading(true);
-
-    const img = new Image();
-    img.src = url;
-    await new Promise((resolve) => {
-      img.onload = () => resolve(true);
-      img.onerror = () => resolve(false);
-    });
-
-    setIsImageLoading(false);
+    setPreviewUrl(getPreviewUrl(photo));
+    setPlaceholderUrl(getPlaceholderUrl(photo));
+    setIsPreviewLoaded(false);
     setShowModal(true);
   }, []);
+
+  useEffect(() => {
+    if (!showModal || !previewUrl) {
+      setIsPreviewLoaded(false);
+      return;
+    }
+
+    setIsPreviewLoaded(false);
+    const img = new Image();
+    img.src = previewUrl;
+
+    if (img.complete) {
+      setIsPreviewLoaded(true);
+      return;
+    }
+
+    const handleDone = () => setIsPreviewLoaded(true);
+    img.addEventListener('load', handleDone);
+    img.addEventListener('error', handleDone);
+
+    return () => {
+      img.removeEventListener('load', handleDone);
+      img.removeEventListener('error', handleDone);
+    };
+  }, [previewUrl, showModal]);
 
   const handlePhotoClick = useCallback(
     (photo: Photo) => {
@@ -176,8 +206,10 @@ export default () => {
     setTimeout(() => {
       setSelectedPhoto(null);
       setPreviewUrl('');
+      setPlaceholderUrl('');
       setCurrentPhotoIndex(null);
-    }, 300);
+      setIsPreviewLoaded(false);
+    }, 200);
   }, []);
 
   useEffect(() => {
@@ -267,29 +299,47 @@ export default () => {
             onClick={closeModal}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
+              initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              transition={{ duration: 0.3, ease: 'easeInOut' }}
-              className="relative max-w-5xl w-full sm:mx-4 mx-2"
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="relative flex items-center justify-center"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-center">
-                <motion.div
-                  key={currentPhotoIndex}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.3, ease: 'easeInOut' }}
-                  className="relative inline-block max-w-full max-h-[95vh] rounded-2xl overflow-hidden bg-gray-900"
-                >
-                  {isImageLoading && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-20">
-                      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-white"></div>
+              <div
+                key={currentPhotoIndex}
+                style={getPreviewBoxStyle(selectedPhoto.width, selectedPhoto.height)}
+                className="relative rounded-2xl overflow-hidden bg-gray-900"
+              >
+                {/* 占位图：网格缩略图，通常已在缓存中，立即显示 */}
+                <img
+                  src={placeholderUrl}
+                  alt=""
+                  aria-hidden
+                  className={`absolute inset-0 w-full h-full object-contain blur-xl scale-105 transition-opacity duration-500 ${
+                    isPreviewLoaded ? 'opacity-0' : 'opacity-100'
+                  }`}
+                />
+
+                {/* 高清预览：加载完成后从模糊渐变为清晰 */}
+                <motion.img
+                  src={previewUrl}
+                  alt={selectedPhoto.title}
+                  initial={{ opacity: 0, filter: 'blur(24px)' }}
+                  animate={{
+                    opacity: isPreviewLoaded ? 1 : 0,
+                    filter: isPreviewLoaded ? 'blur(0px)' : 'blur(24px)',
+                  }}
+                  transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
+                  className="absolute inset-0 w-full h-full object-contain"
+                />
+
+                  {/* 加载中微光扫过效果 */}
+                  {!isPreviewLoaded && (
+                    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-shimmer" />
                     </div>
                   )}
-
-                  <img src={previewUrl} alt={selectedPhoto.title} className="max-w-full max-h-[95vh] w-auto h-auto block object-contain" />
 
                   {currentPhotoIndex > 0 && (
                     <button
@@ -344,7 +394,6 @@ export default () => {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   </button>
-                </motion.div>
               </div>
             </motion.div>
           </motion.div>
