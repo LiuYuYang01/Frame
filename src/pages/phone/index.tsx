@@ -268,10 +268,6 @@ export default () => {
         >
           <div className="flex items-center gap-3">
             <h2 className="text-white text-xl font-bold">{album.name}</h2>
-            <span className="text-gray-300 text-sm">
-              {photos.length}
-              {photosTotal > photos.length ? ` / ${photosTotal}` : ''} 张照片
-            </span>
           </div>
         </motion.div>
       )}
