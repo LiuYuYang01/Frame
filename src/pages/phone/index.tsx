@@ -359,7 +359,7 @@ export default () => {
 
                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent p-6 pt-20">
                   <motion.div key={currentPhotoIndex} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.2 }}>
-                    <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">{selectedPhoto.title}</h3>
+                    {/* <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">{selectedPhoto.title}</h3> */}
 
                     {selectedPhoto.description && <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>}
 

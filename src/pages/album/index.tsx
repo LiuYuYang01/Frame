@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
+import Nav from '@/components/Nav';
 import type { Album } from '@/types/app/album';
 import { AlbumGrid } from './components/AlbumGrid';
 import { getAlbumListAPI } from '@/api/album';
@@ -56,6 +57,8 @@ export default () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
+      <Nav />
+
       {isLoading && (
         <div className="fixed inset-0 bg-white/10 hover:bg-white/20 backdrop-blur-md flex items-center justify-center z-50">
           <div className="rounded-2xl p-8 flex flex-col items-center gap-4">

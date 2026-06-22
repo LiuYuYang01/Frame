@@ -82,3 +82,19 @@
   width: 0;
   height: 0;
 }
+
+/* 瀑布流布局 */
+.masonry_grid {
+  display: flex;
+  margin-left: -12px;
+  width: auto;
+}
+
+.masonry_grid_column {
+  padding-left: 12px;
+  background-clip: padding-box;
+}
+
+.masonry_grid_column > div {
+  margin-bottom: 12px;
+}
