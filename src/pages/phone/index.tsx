@@ -312,9 +312,8 @@ export default () => {
                   src={placeholderUrl}
                   alt=""
                   aria-hidden
-                  className={`absolute inset-0 w-full h-full object-contain blur-xl scale-105 transition-opacity duration-500 ${
-                    isPreviewLoaded ? 'opacity-0' : 'opacity-100'
-                  }`}
+                  className={`absolute inset-0 w-full h-full object-contain blur-xl scale-105 transition-opacity duration-500 ${isPreviewLoaded ? 'opacity-0' : 'opacity-100'
+                    }`}
                 />
 
                 {/* 高清预览：加载完成后从模糊渐变为清晰 */}
@@ -330,66 +329,66 @@ export default () => {
                   className="absolute inset-0 w-full h-full object-contain"
                 />
 
-                  {/* 加载中微光扫过效果 */}
-                  {!isPreviewLoaded && (
-                    <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-shimmer" />
-                    </div>
-                  )}
-
-                  {currentPhotoIndex > 0 && (
-                    <button
-                      className="flex justify-center items-center absolute left-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handlePrevious();
-                      }}
-                    >
-                      <IoChevronBack className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
-                    </button>
-                  )}
-
-                  {currentPhotoIndex < photos.length - 1 && (
-                    <button
-                      className="flex justify-center items-center absolute right-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleNext();
-                      }}
-                    >
-                      <IoChevronForward className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
-                    </button>
-                  )}
-
-                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent p-6 pt-20">
-                    <motion.div key={currentPhotoIndex} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.2 }}>
-                      <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">{selectedPhoto.title}</h3>
-
-                      {selectedPhoto.description && <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>}
-
-                      <div className="flex items-center gap-4 text-gray-300">
-                        <div className="flex items-center gap-2">
-                          <BsCalendar className="w-4 h-4" />
-                          <p className="text-sm">{selectedPhoto.create_time}</p>
-                        </div>
-                        <div className="text-sm text-gray-400">
-                          {selectedPhoto.width} × {selectedPhoto.height}
-                        </div>
-                        <div className="text-sm text-gray-400">
-                          {currentPhotoIndex + 1} / {photosTotal || photos.length}
-                        </div>
-                      </div>
-                    </motion.div>
+                {/* 加载中微光扫过效果 */}
+                {!isPreviewLoaded && (
+                  <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-shimmer" />
                   </div>
+                )}
 
+                {currentPhotoIndex > 0 && (
                   <button
-                    className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                    onClick={closeModal}
+                    className="flex justify-center items-center absolute left-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePrevious();
+                    }}
                   >
-                    <svg className="sm:w-6 sm:h-6 w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
+                    <IoChevronBack className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
                   </button>
+                )}
+
+                {currentPhotoIndex < photos.length - 1 && (
+                  <button
+                    className="flex justify-center items-center absolute right-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleNext();
+                    }}
+                  >
+                    <IoChevronForward className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
+                  </button>
+                )}
+
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent p-6 pt-20">
+                  <motion.div key={currentPhotoIndex} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.2 }}>
+                    <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">{selectedPhoto.title}</h3>
+
+                    {selectedPhoto.description && <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>}
+
+                    <div className="flex items-center gap-4 text-gray-300">
+                      <div className="flex items-center gap-2">
+                        <BsCalendar className="w-4 h-4" />
+                        <p className="text-sm">{selectedPhoto.create_time}</p>
+                      </div>
+                      <div className="text-sm text-gray-400">
+                        {selectedPhoto.width} × {selectedPhoto.height}
+                      </div>
+                      <div className="text-sm text-gray-400">
+                        {currentPhotoIndex + 1} / {photosTotal || photos.length}
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
+
+                <button
+                  className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+                  onClick={closeModal}
+                >
+                  <svg className="sm:w-6 sm:h-6 w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
             </motion.div>
           </motion.div>

@@ -43,8 +43,8 @@ export const AlbumCard = memo(({ album, index, onClick }: AlbumCardProps) => {
           : '0 8px 16px rgba(0, 0, 0, 0.2)',
       }}
     >
-      {/* 封面图片 */}
-      <div className="relative w-full h-64 overflow-hidden bg-gray-800">
+      {/* 封面图片 - 4:3 比例完整显示 */}
+      <div className="relative w-full aspect-[4/3] overflow-hidden bg-gray-800">
         {!imageLoaded && !imageError && (
           <div className="w-full h-full bg-gray-800 animate-pulse flex items-center justify-center">
             <div className="w-10 h-10 border-2 border-gray-600 border-t-transparent rounded-full animate-spin"></div>

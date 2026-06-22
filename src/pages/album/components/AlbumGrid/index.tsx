@@ -34,10 +34,12 @@ export const AlbumGrid = memo(({ albums, onAlbumClick }: AlbumGridProps) => {
         <p className="text-gray-400 text-lg">共 {albums.length} 个相册</p>
       </motion.div>
 
-      {/* 相册网格 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      {/* 相册瀑布流 */}
+      <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6">
         {albums.map((album, index) => (
-          <AlbumCard key={album.id || index} album={album} index={index} onClick={() => onAlbumClick(album)} />
+          <div key={album.id || index} className="break-inside-avoid mb-6">
+            <AlbumCard album={album} index={index} onClick={() => onAlbumClick(album)} />
+          </div>
         ))}
       </div>
     </div>
