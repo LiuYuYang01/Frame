@@ -13,11 +13,9 @@ export default () => {
   const getAlbumList = async () => {
     try {
       setIsLoading(true);
-      // request 拦截器已返回 res.data，所以这里直接是 Response<Paginate<Album[]>>
       const response = await getAlbumListAPI({
         page: 1,
         limit: 100,
-        scene: 'cover',
       });
       if (response.code === 200 && response.data) {
         const albumList = response.data.result || [];
@@ -58,7 +56,6 @@ export default () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
-      {/* 加载状态 */}
       {isLoading && (
         <div className="fixed inset-0 bg-white/10 hover:bg-white/20 backdrop-blur-md flex items-center justify-center z-50">
           <div className="rounded-2xl p-8 flex flex-col items-center gap-4">

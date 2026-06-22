@@ -1,7 +1,7 @@
 import { useState, useRef, useMemo, useCallback, memo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import type { Photo } from '@/types/app/home';
-import { getGridImageUrl } from '@/utils/image';
+import { getOriginalImageUrl } from '@/utils/image';
 
 interface PhotoItemProps {
   photo: Photo;
@@ -115,7 +115,7 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
       {!imageError && (
         <img
           ref={imgRef}
-          src={shouldLoad ? getGridImageUrl(photo.url, photo.original_url) : undefined}
+          src={shouldLoad ? getOriginalImageUrl(photo.url, photo.original_url) : undefined}
           alt={photo.title}
           loading="lazy"
           decoding="async"

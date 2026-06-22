@@ -5,7 +5,7 @@ import type { Album } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from '@/pages/album/components/VirtualizedPhotoGrid';
 import { getAlbumListAPI, getAlbumPhotosAPI } from '@/api/album';
 import { mapApiPhotosToDisplayPhotos } from '@/utils/photoMapper';
-import { getGridImageUrl, getPreviewImageUrl } from '@/utils/image';
+import { getOriginalImageUrl } from '@/utils/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
 import { BsCalendar } from 'react-icons/bs';
@@ -14,8 +14,7 @@ import NullSvg from '@/assets/svg/null.svg';
 
 const PHOTOS_PAGE_SIZE = 40;
 
-const getPreviewUrl = (photo: Photo) => getPreviewImageUrl(photo.url, photo.original_url);
-const getPlaceholderUrl = (photo: Photo) => getGridImageUrl(photo.url, photo.original_url);
+const getPhotoUrl = (photo: Photo) => getOriginalImageUrl(photo.url, photo.original_url);
 
 /** 按视口与照片比例计算预览框尺寸，横图尽量占满屏幕 */
 const getPreviewBoxStyle = (width: number, height: number): CSSProperties => {
@@ -53,7 +52,6 @@ export default () => {
       const response = await getAlbumListAPI({
         page: 1,
         limit: 100,
-        scene: 'cover',
       });
       if (response.code === 200 && response.data) {
         const albumList = response.data.result || [];
@@ -93,7 +91,6 @@ export default () => {
       const response = await getAlbumPhotosAPI(albumId, {
         page,
         limit: PHOTOS_PAGE_SIZE,
-        scene: 'grid',
       });
 
       if (response.code === 200 && response.data) {
@@ -150,8 +147,8 @@ export default () => {
   const openPreview = useCallback((photo: Photo, index: number) => {
     setCurrentPhotoIndex(index);
     setSelectedPhoto(photo);
-    setPreviewUrl(getPreviewUrl(photo));
-    setPlaceholderUrl(getPlaceholderUrl(photo));
+    setPreviewUrl(getPhotoUrl(photo));
+    setPlaceholderUrl(getPhotoUrl(photo));
     setIsPreviewLoaded(false);
     setShowModal(true);
   }, []);
