@@ -36,7 +36,7 @@ export default () => {
                 onClick={() => navigate(item.path)}
                 className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 cursor-pointer ${
                   isActive
-                    ? 'bg-white/20 text-white shadow-inner shadow-blue-500/30'
+                    ? 'bg-white/20 text-white'
                     : 'text-white/80 hover:bg-white/10 hover:text-white'
                 }`}
               >

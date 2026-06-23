@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, ModalContent, ModalHeader, ModalBody, useDisclosure } from '@heroui/react';
 import type { Footprint } from '@/types/app/footprint';
+import { getMapListAPI } from '@/api/footprint';
 import { PhotoProvider, PhotoView } from 'react-photo-view';
 import 'react-photo-view/dist/react-photo-view.css';
 import dayjs from 'dayjs';
@@ -13,51 +14,9 @@ const breakpointColumnsObj = {
   700: 2,
 };
 
-// 模拟足迹数据
-const mockFootprints: Footprint[] = [
-  {
-    id: 1,
-    title: '外滩黄浦江边',
-    content: '清晨沿着黄浦江跑步，雾气和晨曦交织，城市逐渐苏醒。',
-    address: '上海市 黄浦区 外滩',
-    position: '121.490317,31.241701',
-    images: [
-      'https://images.unsplash.com/photo-1505761671935-60b3a7427bad?auto=format&fit=crop&w=900&q=80',
-      'https://images.unsplash.com/photo-1505761671935-60b3a7427bad?auto=format&fit=crop&w=600&q=70',
-    ],
-    createTime: `${Date.now() - 1000 * 60 * 60 * 24 * 30}`,
-  },
-  {
-    id: 2,
-    title: '成都宽窄巷子',
-    content: '傍晚在小巷里喝一杯盖碗茶，街头艺人吹着笛子，烟火气很浓。',
-    address: '四川省 成都市 青羊区 宽窄巷子',
-    position: '104.061956,30.669191',
-    images: [
-      'https://images.unsplash.com/photo-1541417904950-b855846fe074?auto=format&fit=crop&w=900&q=80',
-      'https://images.unsplash.com/photo-1541417904950-b855846fe074?auto=format&fit=crop&w=600&q=70',
-      'https://images.unsplash.com/photo-1491553895911-0055eca6402d?auto=format&fit=crop&w=600&q=70',
-    ],
-    createTime: `${Date.now() - 1000 * 60 * 60 * 24 * 120}`,
-  },
-  {
-    id: 3,
-    title: '稻城亚丁',
-    content: '在海子山眺望雪山，星空和银河清晰可见，像是置身童话世界。',
-    address: '四川省 甘孜州 稻城县 亚丁景区',
-    position: '100.297369,28.463379',
-    images: [
-      'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=900&q=80',
-      'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=70',
-    ],
-    createTime: `${Date.now() - 1000 * 60 * 60 * 24 * 260}`,
-  },
-];
-
-// 模拟高德配置（可使用环境变量覆盖）
-const mockMapConfig = {
-  key_code: 'dad939358a9a25219a1c42c8d62cb218',
-  security_code: 'c8c59309d679d989a8a56461956cdd38s',
+const mapConfig = {
+  key_code: import.meta.env.VITE_GAODE_KEY || 'dad939358a9a25219a1c42c8d62cb218',
+  security_code: import.meta.env.VITE_GAODE_SECURITY || 'c8c59309d679d989a8a56461956cdd38s',
 };
 
 export default function MapContainer() {
@@ -70,10 +29,25 @@ export default function MapContainer() {
   let infoWindow: any = null;
 
   useEffect(() => {
-    setIsLoading(true);
-    // 使用模拟数据填充列表
-    setList(mockFootprints);
-    setIsLoading(false);
+    const getFootprintList = async () => {
+      try {
+        setIsLoading(true);
+        const response = await getMapListAPI();
+        if (response.code === 200 && response.data) {
+          setList(response.data.result || []);
+        } else {
+          console.error('获取足迹列表失败:', response.message || '未知错误');
+          setList([]);
+        }
+      } catch (error) {
+        console.error('获取足迹列表失败:', error);
+        setList([]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    getFootprintList();
   }, []);
 
   useEffect(() => {
@@ -82,7 +56,7 @@ export default function MapContainer() {
     // 确保代码仅在客户端执行
     const loadAMapScript = () => {
       return new Promise<any>((resolve, reject) => {
-        const { key_code, security_code } = mockMapConfig;
+        const { key_code, security_code } = mapConfig;
         if (!key_code || !security_code) {
           reject(
             new Error('缺少高德地图 key 或 securityCode，请在环境变量中配置 VITE_GAODE_KEY / VITE_GAODE_SECURITY')
@@ -128,13 +102,13 @@ export default function MapContainer() {
           infoWindow.close();
         });
 
-        // 遍历 locations 数组，创建标记
-        list?.forEach((data) => {
+        // 遍历有坐标的足迹，创建标记
+        list.filter((item) => item.position).forEach((data) => {
           const marker = new AMap.Marker({
-            position: data?.position.split(','),
+            position: data?.position?.split(','),
             map: map,
             content:
-              data?.images[0] &&
+              data?.images?.[0] &&
               `
             <div style="display: flex; justify-content: center; align-items: center; background-color: #fff; width: 25px; height: 25px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 5px 1px rgba(255, 255, 255, 0.4); animation: pulse 2s infinite;">
               <img  loading="lazy" decoding="async" src="${data?.images[0]}" alt="" style="width: 90%; height: 90%; border-radius: 50%;">
@@ -154,13 +128,11 @@ export default function MapContainer() {
             const content = `
             <div style="border-radius: 12px; overflow: hidden; width: 240px; margin-top: 25px; margin-left: 20px;">
               <div style="position: relative; width: 100%; padding-bottom: 100%; overflow: hidden; border-radius: 12px;">
-                <img loading="lazy" decoding="async" src="${
-                  data?.images[0]
-                }" alt="" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">
+                <img loading="lazy" decoding="async" src="${data?.images?.[0]
+              }" alt="" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">
                 <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); padding: 20px; display: flex; flex-direction: column;">
-                  <h2 style="color: white; margin: 0; font-size: 24px; font-weight: 600; margin-bottom: 12px;">${
-                    data?.title
-                  }</h2>
+                  <h2 style="color: white; margin: 0; font-size: 24px; font-weight: 600; margin-bottom: 12px;">${data?.title
+              }</h2>
                   
                   <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
                     <div style="display: flex; align-items: center; color: rgba(255,255,255,0.8); font-size: 13px;">
@@ -169,7 +141,7 @@ export default function MapContainer() {
                           <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.4 0-8-3.6-8-8s3.6-8 8-8 8 3.6 8 8-3.6 8-8 8zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7V7z"/>
                         </svg>
                       </span>
-                      <span>${dayjs(+data?.createTime).format('YYYY-MM-DD HH:mm')}</span>
+                      <span>${dayjs(data?.create_time).format('YYYY-MM-DD HH:mm')}</span>
                     </div>
 
                     <div style="display: flex; align-items: center; color: rgba(255,255,255,0.8); font-size: 13px;">
@@ -187,9 +159,8 @@ export default function MapContainer() {
               <div style="margin-top: 5px; border-radius: 12px; overflow: hidden;">
                 <button 
                   data-id="${data.id}"
-                  onclick="document.querySelector('[data-id=\\'${
-                    data.id
-                  }\\']').dispatchEvent(new CustomEvent('openModal', {bubbles: true}))"
+                  onclick="document.querySelector('[data-id=\\'${data.id
+              }\\']').dispatchEvent(new CustomEvent('openModal', {bubbles: true}))"
                   style="display: flex; width: 100%; padding: 12px; background: rgba(255,255,255,0.2); backdrop-filter: blur(5px); border: none; color: white; font-size: 14px; cursor: pointer; align-items: center; justify-content: center; transition: all 0.3s ease;"
                   onmouseover="this.style.background='rgba(255,255,255,0.35)'; this.style.transform='scale(1.05)';"
                   onmouseout="this.style.background='rgba(255,255,255,0.2)'; this.style.transform='scale(1)';"
@@ -273,15 +244,14 @@ export default function MapContainer() {
                   <div className="flex flex-col justify-between w-full mb-8">
                     <p className="overflow-auto max-h-[210px] text-[#d6d6d6] px-[5px]">{data?.content}</p>
                     <div className="text-sm text-end text-[#a5a5a5] pt-2">
-                      <p>时间：{dayjs(+data?.createTime).format('YYYY-MM-DD HH:mm')}</p>
+                      <p>时间：{dayjs(data?.create_time).format('YYYY-MM-DD HH:mm')}</p>
                       <p>地址：{data?.address}</p>
                     </div>
                   </div>
 
                   <div
-                    className={`overflow-auto flex justify-center w-full ${
-                      data?.images?.length !== 1 ? 'max-h-96' : ''
-                    } mb-5`}
+                    className={`overflow-auto flex justify-center w-full ${data?.images?.length !== 1 ? 'max-h-96' : ''
+                      } mb-5`}
                   >
                     <PhotoProvider
                       speed={() => 800}
