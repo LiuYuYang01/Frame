@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, ModalContent, ModalHeader, ModalBody, useDisclosure } from '@heroui/react';
 import type { Footprint } from '@/types/app/footprint';
 import { getMapListAPI } from '@/api/footprint';
@@ -19,14 +19,60 @@ const mapConfig = {
   security_code: import.meta.env.VITE_GAODE_SECURITY || 'c8c59309d679d989a8a56461956cdd38s',
 };
 
+/** 解析坐标为高德需要的 [经度, 纬度]，兼容 lat,lng 与 lng,lat 两种输入 */
+const parsePosition = (position: string): [number, number] | null => {
+  const parts = position.split(',').map((value) => Number(value.trim()));
+  if (parts.length !== 2 || parts.some((value) => Number.isNaN(value))) {
+    return null;
+  }
+
+  let [lng, lat] = parts;
+  // 中国及周边：经度通常 >= 70，纬度通常 <= 54
+  if (Math.abs(lng) <= 54 && Math.abs(lat) >= 70) {
+    [lng, lat] = [lat, lng];
+  }
+
+  return [lng, lat];
+};
+
+const loadAMapScript = () => {
+  return new Promise<any>((resolve, reject) => {
+    const { key_code, security_code } = mapConfig;
+    if (!key_code || !security_code) {
+      reject(new Error('缺少高德地图 key 或 securityCode，请在环境变量中配置 VITE_GAODE_KEY / VITE_GAODE_SECURITY'));
+      return;
+    }
+
+    if ((window as any).AMap) {
+      resolve((window as any).AMap);
+      return;
+    }
+
+    (window as any)._AMapSecurityConfig = { securityJsCode: security_code };
+
+    const script = document.createElement('script');
+    script.src = `https://webapi.amap.com/maps?v=2.0&key=${key_code}&plugin=AMap.Scale,AMap.Marker,AMap.InfoWindow`;
+    script.async = true;
+    script.onload = () => resolve((window as any).AMap);
+    script.onerror = (err) => reject(err);
+    document.head.appendChild(script);
+  });
+};
+
 export default function MapContainer() {
   const { isOpen, onOpen, onOpenChange } = useDisclosure();
   const [isDismissable, setIsDismissable] = useState(true);
   const [list, setList] = useState<Footprint[]>([]);
   const [data, setData] = useState<Footprint>({} as Footprint);
   const [isLoading, setIsLoading] = useState(false);
-  let map: any = null;
-  let infoWindow: any = null;
+  const [mapReady, setMapReady] = useState(false);
+  const mapRef = useRef<any>(null);
+  const infoWindowRef = useRef<any>(null);
+  const markersRef = useRef<any[]>([]);
+  const listRef = useRef<Footprint[]>([]);
+  const onOpenRef = useRef(onOpen);
+  listRef.current = list;
+  onOpenRef.current = onOpen;
 
   useEffect(() => {
     const getFootprintList = async () => {
@@ -51,67 +97,96 @@ export default function MapContainer() {
   }, []);
 
   useEffect(() => {
-    if (!list.length) return;
-
-    // 确保代码仅在客户端执行
-    const loadAMapScript = () => {
-      return new Promise<any>((resolve, reject) => {
-        const { key_code, security_code } = mapConfig;
-        if (!key_code || !security_code) {
-          reject(
-            new Error('缺少高德地图 key 或 securityCode，请在环境变量中配置 VITE_GAODE_KEY / VITE_GAODE_SECURITY')
-          );
-          return;
-        }
-
-        if ((window as any).AMap) {
-          resolve((window as any).AMap);
-          return;
-        }
-
-        (window as any)._AMapSecurityConfig = { securityJsCode: security_code };
-
-        const script = document.createElement('script');
-        script.src = `https://webapi.amap.com/maps?v=2.0&key=${key_code}&plugin=AMap.Scale,AMap.Marker,AMap.InfoWindow`;
-        script.async = true;
-        script.onload = () => resolve((window as any).AMap);
-        script.onerror = (err) => reject(err);
-        document.head.appendChild(script);
-      });
-    };
+    let cancelled = false;
 
     loadAMapScript()
       .then((AMap) => {
-        map = new AMap.Map('container', {
+        if (cancelled || mapRef.current) return;
+
+        const map = new AMap.Map('container', {
           mapStyle: 'amap://styles/grey',
           viewMode: '3D',
           zoom: 4.8,
           center: [105.625368, 37.746599],
         });
 
-        // 创建信息窗体
-        infoWindow = new AMap.InfoWindow({
+        const infoWindow = new AMap.InfoWindow({
           offset: new AMap.Pixel(0, -30),
           autoMove: true,
           anchor: 'bottom-center',
-          isCustom: true, // 使用自定义窗体
+          isCustom: true,
         });
 
-        // 点击地图任意位置时关闭信息窗体
         map.on('click', () => {
           infoWindow.close();
         });
 
-        // 遍历有坐标的足迹，创建标记
-        list.filter((item) => item.position).forEach((data) => {
-          const marker = new AMap.Marker({
-            position: data?.position?.split(','),
-            map: map,
-            content:
-              data?.images?.[0] &&
-              `
+        map.on('complete', () => {
+          map.resize();
+        });
+
+        mapRef.current = map;
+        infoWindowRef.current = infoWindow;
+        setMapReady(true);
+      })
+      .catch((error) => {
+        console.error('地图加载失败:', error);
+      });
+
+    const handleOpenModal = (event: Event) => {
+      const button = event.target as HTMLElement;
+      const id = button.getAttribute('data-id');
+      if (!id) return;
+
+      const targetData = listRef.current.find((item) => item.id === Number(id));
+      if (targetData) {
+        setData(targetData);
+        onOpenRef.current();
+      }
+    };
+
+    document.addEventListener('openModal', handleOpenModal);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener('openModal', handleOpenModal);
+      markersRef.current.forEach((marker) => marker.setMap(null));
+      markersRef.current = [];
+      infoWindowRef.current?.close();
+      infoWindowRef.current?.destroy?.();
+      infoWindowRef.current = null;
+      mapRef.current?.destroy();
+      mapRef.current = null;
+      setMapReady(false);
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const infoWindow = infoWindowRef.current;
+    if (!mapReady || !map || !infoWindow) return;
+
+    markersRef.current.forEach((marker) => marker.setMap(null));
+    markersRef.current = [];
+
+    const positions: [number, number][] = [];
+
+    list.forEach((footprint) => {
+      if (!footprint.position) return;
+
+      const position = parsePosition(footprint.position);
+      if (!position) return;
+
+      positions.push(position);
+      const coverImage = footprint.images?.[0];
+
+      const marker = new (window as any).AMap.Marker({
+        position,
+        map,
+        content: coverImage
+          ? `
             <div style="display: flex; justify-content: center; align-items: center; background-color: #fff; width: 25px; height: 25px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 5px 1px rgba(255, 255, 255, 0.4); animation: pulse 2s infinite;">
-              <img  loading="lazy" decoding="async" src="${data?.images[0]}" alt="" style="width: 90%; height: 90%; border-radius: 50%;">
+              <img loading="lazy" decoding="async" src="${coverImage}" alt="" style="width: 90%; height: 90%; border-radius: 50%;">
             </div>
             <style>
               @keyframes pulse {
@@ -120,19 +195,17 @@ export default function MapContainer() {
                 100% { box-shadow: 0 0 5px 1px rgba(255, 255, 255, 0.4); }
               }
             </style>
-          `,
-          });
+          `
+          : undefined,
+      });
 
-          // 点击标记时，显示信息窗体并定位到该位置
-          marker.on('click', () => {
-            const content = `
+      marker.on('click', () => {
+        const content = `
             <div style="border-radius: 12px; overflow: hidden; width: 240px; margin-top: 25px; margin-left: 20px;">
               <div style="position: relative; width: 100%; padding-bottom: 100%; overflow: hidden; border-radius: 12px;">
-                <img loading="lazy" decoding="async" src="${data?.images?.[0]
-              }" alt="" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">
+                <img loading="lazy" decoding="async" src="${coverImage || ''}" alt="" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">
                 <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); padding: 20px; display: flex; flex-direction: column;">
-                  <h2 style="color: white; margin: 0; font-size: 24px; font-weight: 600; margin-bottom: 12px;">${data?.title
-              }</h2>
+                  <h2 style="color: white; margin: 0; font-size: 24px; font-weight: 600; margin-bottom: 12px;">${footprint.title}</h2>
                   
                   <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
                     <div style="display: flex; align-items: center; color: rgba(255,255,255,0.8); font-size: 13px;">
@@ -141,7 +214,7 @@ export default function MapContainer() {
                           <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.4 0-8-3.6-8-8s3.6-8 8-8 8 3.6 8 8-3.6 8-8 8zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7V7z"/>
                         </svg>
                       </span>
-                      <span>${dayjs(data?.create_time).format('YYYY-MM-DD HH:mm')}</span>
+                      <span>${dayjs(footprint.create_time).format('YYYY-MM-DD HH:mm')}</span>
                     </div>
 
                     <div style="display: flex; align-items: center; color: rgba(255,255,255,0.8); font-size: 13px;">
@@ -150,7 +223,7 @@ export default function MapContainer() {
                           <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
                         </svg>
                       </span>
-                      <span>${data?.address}</span>
+                      <span>${footprint.address || ''}</span>
                     </div>
                   </div>
                 </div>
@@ -158,9 +231,8 @@ export default function MapContainer() {
 
               <div style="margin-top: 5px; border-radius: 12px; overflow: hidden;">
                 <button 
-                  data-id="${data.id}"
-                  onclick="document.querySelector('[data-id=\\'${data.id
-              }\\']').dispatchEvent(new CustomEvent('openModal', {bubbles: true}))"
+                  data-id="${footprint.id}"
+                  onclick="document.querySelector('[data-id=\\'${footprint.id}\\']').dispatchEvent(new CustomEvent('openModal', {bubbles: true}))"
                   style="display: flex; width: 100%; padding: 12px; background: rgba(255,255,255,0.2); backdrop-filter: blur(5px); border: none; color: white; font-size: 14px; cursor: pointer; align-items: center; justify-content: center; transition: all 0.3s ease;"
                   onmouseover="this.style.background='rgba(255,255,255,0.35)'; this.style.transform='scale(1.05)';"
                   onmouseout="this.style.background='rgba(255,255,255,0.2)'; this.style.transform='scale(1)';"
@@ -173,37 +245,24 @@ export default function MapContainer() {
               </div>
             </div>
           `;
-            infoWindow.setContent(content);
-            infoWindow.open(map, marker.getPosition());
-            setData(data);
-            // 设置地图中心点和缩放级别
-            map.setCenter(marker.getPosition());
-            map.setZoom(15);
-          });
-        });
 
-        // 监听自定义事件来打开 Modal
-        document.addEventListener('openModal', (event) => {
-          const button = event.target as HTMLElement;
-          const id = button.getAttribute('data-id');
-          if (id) {
-            const targetData = list.find((item) => item.id === Number(id));
-            if (targetData) {
-              setData(targetData);
-              onOpen();
-            }
-          }
-        });
-      })
-      .catch((e) => {
-        console.error('地图加载失败:', e);
+        infoWindow.setContent(content);
+        infoWindow.open(map, marker.getPosition());
+        setData(footprint);
+        map.setCenter(marker.getPosition());
+        map.setZoom(15);
       });
 
-    return () => {
-      map?.destroy();
-      infoWindow?.destroy();
-    };
-  }, [list]);
+      markersRef.current.push(marker);
+    });
+
+    if (positions.length === 1) {
+      map.setCenter(positions[0]);
+      map.setZoom(12);
+    } else if (positions.length > 1) {
+      map.setFitView(markersRef.current, false, [80, 80, 80, 80]);
+    }
+  }, [mapReady, list]);
 
   return (
     <>
