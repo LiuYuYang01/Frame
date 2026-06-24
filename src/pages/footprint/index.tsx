@@ -78,13 +78,8 @@ export default function MapContainer() {
     const getFootprintList = async () => {
       try {
         setIsLoading(true);
-        const response = await getMapListAPI();
-        if (response.code === 200 && response.data) {
-          setList(response.data.result || []);
-        } else {
-          console.error('获取足迹列表失败:', response.message || '未知错误');
-          setList([]);
-        }
+        const { data } = await getMapListAPI();
+        setList(data.result);
       } catch (error) {
         console.error('获取足迹列表失败:', error);
         setList([]);
@@ -178,7 +173,7 @@ export default function MapContainer() {
       if (!position) return;
 
       positions.push(position);
-      const coverImage = footprint.images?.[0];
+      const coverImage = footprint.cover || footprint.images?.[0];
 
       const marker = new (window as any).AMap.Marker({
         position,

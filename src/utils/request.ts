@@ -1,4 +1,5 @@
 import axios, { type AxiosError, type AxiosResponse } from 'axios';
+import { serializeParams } from './url';
 
 // 配置项目API域名
 // export const baseURL = 'http://localhost:3000/api';
@@ -31,6 +32,7 @@ const request = <T>(method: string, url: string, reqParams?: Record<string, any>
   return instance.request<Response<T>, Response<T>>({
     method,
     url,
+    paramsSerializer: serializeParams,
     ...reqParams,
     cancelToken: source.token,
   });
