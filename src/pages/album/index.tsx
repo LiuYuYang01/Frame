@@ -4,6 +4,7 @@ import Nav from '@/components/Nav';
 import type { Album } from '@/types/app/album';
 import { AlbumGrid } from './components/AlbumGrid';
 import { getAlbumListAPI } from '@/api/album';
+import { buildPublicAlbumList } from '@/utils/albumList';
 
 export default () => {
   const [albums, setAlbums] = useState<Album[]>([]);
@@ -19,19 +20,7 @@ export default () => {
         limit: 100,
       });
       if (response.code === 200 && response.data) {
-        const albumList = response.data.result || [];
-
-        // 在列表开头添加一个"全部"相册
-        const allAlbum: Album = {
-          id: 0,
-          name: '全部',
-          cover: albumList[0]?.cover || '', // 使用第一个相册的封面，如果没有则为空
-          create_time: new Date().toISOString(),
-          photos: [],
-          photo_count: albumList.reduce((sum: number, album: Album) => sum + (album.photo_count || 0), 0), // 计算所有照片总数
-        };
-
-        setAlbums([allAlbum, ...albumList]);
+        setAlbums(buildPublicAlbumList(response.data.result || []));
       } else {
         console.error('获取相册列表失败:', response.message || '未知错误');
         setAlbums([]);

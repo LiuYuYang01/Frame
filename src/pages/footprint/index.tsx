@@ -148,7 +148,6 @@ export default function MapContainer() {
       markersRef.current.forEach((marker) => marker.setMap(null));
       markersRef.current = [];
       infoWindowRef.current?.close();
-      infoWindowRef.current?.destroy?.();
       infoWindowRef.current = null;
       mapRef.current?.destroy();
       mapRef.current = null;

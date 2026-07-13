@@ -5,6 +5,7 @@ import type { Album } from '@/types/app/album';
 import { VirtualizedPhotoGrid } from '@/pages/album/components/VirtualizedPhotoGrid';
 import { getAlbumListAPI, getAlbumPhotosAPI } from '@/api/album';
 import { mapApiPhotosToDisplayPhotos } from '@/utils/photoMapper';
+import { buildPublicAlbumList } from '@/utils/albumList';
 import { getOriginalImageUrl } from '@/utils/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
@@ -54,23 +55,9 @@ export default () => {
         limit: 100,
       });
       if (response.code === 200 && response.data) {
-        const albumList = response.data.result || [];
-
-        if (albumId === 0) {
-          const allAlbum: Album = {
-            id: 0,
-            name: '全部',
-            cover: albumList[0]?.cover || '',
-            create_time: new Date().toISOString(),
-            photos: [],
-            photo_count: albumList.reduce((sum: number, item: Album) => sum + (item.photo_count || 0), 0),
-          };
-          setAlbum(allAlbum);
-        } else {
-          const foundAlbum = albumList.find((a: Album) => a.id === albumId);
-          if (foundAlbum) {
-            setAlbum(foundAlbum);
-          }
+        const foundAlbum = buildPublicAlbumList(response.data.result || []).find((a) => a.id === albumId);
+        if (foundAlbum) {
+          setAlbum(foundAlbum);
         }
       }
     } catch (error) {
