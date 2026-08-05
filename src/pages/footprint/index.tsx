@@ -8,10 +8,20 @@ import dayjs from 'dayjs';
 import Masonry from 'react-masonry-css';
 import Nav from '@/components/Nav';
 
-const breakpointColumnsObj = {
-  default: 4,
-  1024: 3,
-  700: 2,
+const getMasonryBreakpoints = (imageCount: number) => {
+  if (imageCount <= 1) {
+    return {
+      default: 1,
+      1024: 1,
+      700: 1,
+    };
+  }
+
+  return {
+    default: 3,
+    1024: 2,
+    700: 1,
+  };
 };
 
 const mapConfig = {
@@ -296,10 +306,10 @@ export default function MapContainer() {
                 <div className="flex flex-col">
                   <div className="flex flex-col justify-between w-full mb-8">
                     <p className="overflow-auto max-h-[210px] text-[#d6d6d6] px-[5px]">{data?.content}</p>
-                    <div className="text-sm text-end text-[#a5a5a5] pt-2">
+                    {/* <div className="text-sm text-end text-[#a5a5a5] pt-2">
                       <p>时间：{dayjs(data?.create_time).format('YYYY-MM-DD HH:mm')}</p>
                       <p>地址：{data?.address}</p>
-                    </div>
+                    </div> */}
                   </div>
 
                   <div
@@ -316,13 +326,13 @@ export default function MapContainer() {
                       }}
                     >
                       <Masonry
-                        breakpointCols={breakpointColumnsObj}
+                        breakpointCols={getMasonryBreakpoints(data?.images?.length || 0)}
                         className="masonry_grid"
                         columnClassName="masonry_grid_column"
                       >
                         {data?.images?.map((item, index) => (
                           <PhotoView src={item} key={index}>
-                            <img loading="lazy" decoding="async" src={item} alt="" className="rounded-2xl w-full mb-3 cursor-pointer" />
+                            <img loading="lazy" decoding="async" src={item} alt="" className="rounded-2xl w-full aspect-[4/3] object-cover mb-3 cursor-pointer" />
                           </PhotoView>
                         ))}
                       </Masonry>
