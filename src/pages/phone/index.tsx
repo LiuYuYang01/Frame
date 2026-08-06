@@ -451,15 +451,15 @@ export default () => {
             className="fixed inset-0 z-50 flex flex-col bg-black"
             onClick={closeModal}
           >
-            {/* 全屏模糊背景 */}
+            {/* 全屏模糊背景：弱遮罩 + 强模糊，左右更接近参考图效果 */}
             <div className="absolute inset-0 overflow-hidden">
               <img
                 src={selectedPhoto.url}
                 alt=""
                 aria-hidden
-                className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-90"
+                className="absolute inset-0 h-full w-full scale-125 object-cover opacity-100 blur-2xl brightness-110 saturate-125"
               />
-              <div className="absolute inset-0 bg-black/60" />
+              <div className="absolute inset-0 bg-black/25" />
             </div>
 
             {/* 关闭按钮 */}
@@ -473,7 +473,7 @@ export default () => {
             </button>
 
             {/* 顶部信息：切换时不重播入场动画，避免和滑动抢戏 */}
-            <div className="absolute top-4 left-4 z-30 flex flex-col gap-1 pointer-events-none">
+            {/* <div className="absolute top-4 left-4 z-30 flex flex-col gap-1 pointer-events-none">
               <h3 className="text-white text-base font-medium line-clamp-1 max-w-[70vw] drop-shadow-md">
                 {selectedPhoto.title}
               </h3>
@@ -485,7 +485,7 @@ export default () => {
                   {selectedPhoto.width} × {selectedPhoto.height}
                 </span>
               </div>
-            </div>
+            </div> */}
 
             {/* 主图区域：占满顶部到缩略图条之间的全部空间 */}
             <div

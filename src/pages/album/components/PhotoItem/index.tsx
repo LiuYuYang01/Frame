@@ -1,7 +1,6 @@
-import { useState, useRef, useMemo, useCallback, memo, useEffect } from 'react';
+import { useState, useMemo, useCallback, memo, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import type { Photo } from '@/types/app/home';
-import { getOriginalImageUrl } from '@/utils/image';
 
 interface PhotoItemProps {
   photo: Photo;
@@ -16,17 +15,63 @@ interface PhotoItemProps {
 export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverEnd, onClick }: PhotoItemProps) => {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const [shouldLoad, setShouldLoad] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
-  // 缓存图片加载处理函数
+  // 同步已完成（含缓存命中）的图片状态，避免漏掉 onLoad
+  const syncFromElement = useCallback((img: HTMLImageElement | null) => {
+    if (!img || !img.src) return;
+    if (!img.complete) return;
+
+    if (img.naturalWidth > 0) {
+      setImageLoaded(true);
+      setImageError(false);
+    } else {
+      setImageError(true);
+    }
+  }, []);
+
   const handleImageLoad = useCallback(() => {
     setImageLoaded(true);
+    setImageError(false);
   }, []);
 
   const handleImageError = useCallback(() => {
     setImageError(true);
   }, []);
+
+  // 换图时重置，并补检缓存图（complete 时可能不会再触发 onLoad）
+  useEffect(() => {
+    let cancelled = false;
+    setImageLoaded(false);
+    setImageError(false);
+
+    if (!photo.url) {
+      setImageError(true);
+      return;
+    }
+
+    // 等 src 应用到 DOM 后再检查 complete
+    const rafId = requestAnimationFrame(() => {
+      if (!cancelled) syncFromElement(imgRef.current);
+    });
+
+    // CDN 挂起时既不 onLoad 也不 onError，超时后标失败避免永久转圈
+    const timeoutId = window.setTimeout(() => {
+      if (cancelled) return;
+      const img = imgRef.current;
+      if (img && !img.complete) {
+        setImageError(true);
+      } else {
+        syncFromElement(img);
+      }
+    }, 20000);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timeoutId);
+    };
+  }, [photo.id, photo.url, syncFromElement]);
 
   // 缓存动画配置 - 优化悬停效果
   const animationConfig = useMemo(
@@ -62,27 +107,6 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
   // 缓存悬停状态
   const isHovered = hoveredId === photo.id;
 
-  // Intersection Observer 优化图片加载
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setShouldLoad(true);
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: '50px' } // 提前50px开始加载
-    );
-
-    if (imgRef.current) {
-      observer.observe(imgRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <motion.div
       {...animationConfig}
@@ -99,29 +123,29 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
     >
       {/* 占位符 */}
       {!imageLoaded && !imageError && (
-        <div className="w-full h-full bg-gray-800 animate-pulse flex items-center justify-center">
+        <div className="absolute inset-0 bg-gray-800 animate-pulse flex items-center justify-center">
           <div className="w-8 h-8 border-2 border-gray-600 border-t-transparent rounded-full animate-spin"></div>
         </div>
       )}
 
       {/* 错误状态 */}
       {imageError && (
-        <div className="w-full h-full bg-gray-800 flex items-center justify-center">
+        <div className="absolute inset-0 bg-gray-800 flex items-center justify-center">
           <div className="text-gray-400 text-sm">加载失败</div>
         </div>
       )}
 
-      {/* 图片 */}
-      {!imageError && (
+      {/* 图片：列表用缩略图；缓存命中靠 complete 补状态 */}
+      {!imageError && photo.url && (
         <img
           ref={imgRef}
-          src={shouldLoad ? getOriginalImageUrl(photo.url, photo.original_url) : undefined}
+          key={photo.url}
+          src={photo.url}
           alt={photo.title}
-          loading="lazy"
           decoding="async"
           onLoad={handleImageLoad}
           onError={handleImageError}
-          className={`w-full h-full object-cover transition-opacity duration-200 ${
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-200 ${
             imageLoaded ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -133,21 +157,21 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
           initial={{ opacity: 0 }}
           animate={{ opacity: isHovered ? 1 : 0 }}
           transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
-          className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"
+          className="absolute inset-0 bg-linear-to-t from-black/80 via-transparent to-transparent"
         >
           {/* 底部信息区域 */}
           <motion.div
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: isHovered ? 0 : 20, opacity: isHovered ? 1 : 0 }}
             transition={{ duration: 0.4, delay: 0.1, ease: [0.25, 0.1, 0.25, 1] }}
-            className="absolute bottom-0 left-0 right-0 p-4"
+            className="absolute bottom-0 left-0 right-0 p-2"
           >
             {/* 文件名 */}
             <motion.h3
               initial={{ y: 10, opacity: 0 }}
               animate={{ y: isHovered ? 0 : 10, opacity: isHovered ? 1 : 0 }}
               transition={{ duration: 0.3, delay: 0.2 }}
-              className="text-white font-bold text-lg mb-2 break-all w-[95%] line-clamp-1"
+              className="text-white font-medium text-xs break-all w-[95%] line-clamp-1"
             >
               {photo.title}
             </motion.h3>
@@ -157,7 +181,7 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
               initial={{ y: 10, opacity: 0 }}
               animate={{ y: isHovered ? 0 : 10, opacity: isHovered ? 1 : 0 }}
               transition={{ duration: 0.3, delay: 0.3 }}
-              className="text-gray-200 text-sm mb-1"
+              className="text-gray-200 text-xs"
             >
               {photo.width} × {photo.height}
             </motion.p>
