@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef, type CSSProperties } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import type { Photo } from '@/types/app/home';
 import type { Album } from '@/types/app/album';
@@ -9,24 +9,132 @@ import { buildPublicAlbumList } from '@/utils/albumList';
 import { getOriginalImageUrl } from '@/utils/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
-import { BsCalendar } from 'react-icons/bs';
 import { Button } from '@heroui/react';
 import NullSvg from '@/assets/svg/null.svg';
 
+const THUMBNAIL_HEIGHT = 72;
+const THUMBNAIL_BAR_HEIGHT = 80;
+
 const PHOTOS_PAGE_SIZE = 40;
+const SWIPE_THRESHOLD = 64;
 
 const getPhotoUrl = (photo: Photo) => getOriginalImageUrl(photo.url, photo.original_url);
 
-/** 按视口与照片比例计算预览框尺寸，横图尽量占满屏幕 */
-const getPreviewBoxStyle = (width: number, height: number): CSSProperties => {
-  const isLandscape = width >= height;
-  const maxWidth = isLandscape ? '92vw' : '88vw';
-  const maxHeight = isLandscape ? '82vh' : '88vh';
+/** 纯水平滑动，不改透明度，避免和图片加载动画打架 */
+const slideVariants = {
+  enter: (direction: number) => ({
+    x: direction > 0 ? '100%' : '-100%',
+  }),
+  center: {
+    x: 0,
+  },
+  exit: (direction: number) => ({
+    x: direction > 0 ? '-100%' : '100%',
+  }),
+};
 
-  return {
-    width: `min(${maxWidth}, calc(${maxHeight} * ${width} / ${height}))`,
-    height: `min(${maxHeight}, calc(${maxWidth} * ${height} / ${width}))`,
-  };
+const slideTransition = {
+  x: { type: 'tween' as const, duration: 0.32, ease: [0.32, 0.72, 0, 1] as const },
+};
+
+/** 单张预览：缩略图立刻显示，高清加载完再叠上；状态自包含，避免进出场串图 */
+const PreviewSlide = ({
+  photo,
+  canPrev,
+  canNext,
+  onPrev,
+  onNext,
+}: {
+  photo: Photo;
+  canPrev: boolean;
+  canNext: boolean;
+  onPrev: () => void;
+  onNext: () => void;
+}) => {
+  const thumbUrl = photo.url;
+  const hdUrl = getPhotoUrl(photo);
+  const [hdLoaded, setHdLoaded] = useState(false);
+  const width = photo.width || 1;
+  const height = photo.height || 1;
+
+  useEffect(() => {
+    setHdLoaded(false);
+    const img = new Image();
+    img.src = hdUrl;
+
+    if (img.complete) {
+      setHdLoaded(true);
+      return;
+    }
+
+    const handleDone = () => setHdLoaded(true);
+    img.addEventListener('load', handleDone);
+    img.addEventListener('error', handleDone);
+    return () => {
+      img.removeEventListener('load', handleDone);
+      img.removeEventListener('error', handleDone);
+    };
+  }, [hdUrl]);
+
+  return (
+    <div className="flex h-full w-full items-center justify-center">
+      {/* 包裹层按真实比例收缩到可见主图范围 */}
+      <div
+        className="group relative"
+        style={{
+          aspectRatio: `${width} / ${height}`,
+          width: `min(100%, calc((100vh - ${THUMBNAIL_BAR_HEIGHT}px) * ${width} / ${height}))`,
+          height: `min(100%, calc(100vw * ${height} / ${width}))`,
+          maxWidth: '100%',
+          maxHeight: '100%',
+        }}
+      >
+        <img
+          src={thumbUrl}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 h-full w-full object-contain"
+          draggable={false}
+        />
+        <img
+          src={hdUrl}
+          alt={photo.title}
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-contain transition-opacity duration-300"
+          style={{ opacity: hdLoaded ? 1 : 0 }}
+        />
+
+        {/* PC：仅悬停主图时显示；移动端隐藏 */}
+        {canPrev && (
+          <button
+            type="button"
+            aria-label="上一张"
+            className="pointer-events-none absolute left-2 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white opacity-0 backdrop-blur-md transition-all duration-200 hover:bg-black/50 sm:flex sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPrev();
+            }}
+          >
+            <IoChevronBack className="h-6 w-6" />
+          </button>
+        )}
+
+        {canNext && (
+          <button
+            type="button"
+            aria-label="下一张"
+            className="pointer-events-none absolute right-2 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white opacity-0 backdrop-blur-md transition-all duration-200 hover:bg-black/50 sm:flex sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              onNext();
+            }}
+          >
+            <IoChevronForward className="h-6 w-6" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
 };
 
 export default () => {
@@ -37,14 +145,17 @@ export default () => {
   const [photosTotal, setPhotosTotal] = useState(0);
   const [photosPage, setPhotosPage] = useState(1);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
-  const [previewUrl, setPreviewUrl] = useState('');
-  const [placeholderUrl, setPlaceholderUrl] = useState('');
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [isPreviewLoaded, setIsPreviewLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [slideDirection, setSlideDirection] = useState(0);
   const loadingMoreRef = useRef(false);
+  const thumbnailContainerRef = useRef<HTMLDivElement>(null);
+  const activeThumbnailRef = useRef<HTMLButtonElement>(null);
+  const touchStartXRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
+  const dragStartXRef = useRef<number | null>(null);
 
   const hasMore = photos.length < photosTotal;
 
@@ -131,44 +242,17 @@ export default () => {
     navigate('/');
   }, [navigate]);
 
-  const openPreview = useCallback((photo: Photo, index: number) => {
+  const openPreview = useCallback((photo: Photo, index: number, direction = 0) => {
+    setSlideDirection(direction);
     setCurrentPhotoIndex(index);
     setSelectedPhoto(photo);
-    setPreviewUrl(getPhotoUrl(photo));
-    setPlaceholderUrl(getPhotoUrl(photo));
-    setIsPreviewLoaded(false);
     setShowModal(true);
   }, []);
-
-  useEffect(() => {
-    if (!showModal || !previewUrl) {
-      setIsPreviewLoaded(false);
-      return;
-    }
-
-    setIsPreviewLoaded(false);
-    const img = new Image();
-    img.src = previewUrl;
-
-    if (img.complete) {
-      setIsPreviewLoaded(true);
-      return;
-    }
-
-    const handleDone = () => setIsPreviewLoaded(true);
-    img.addEventListener('load', handleDone);
-    img.addEventListener('error', handleDone);
-
-    return () => {
-      img.removeEventListener('load', handleDone);
-      img.removeEventListener('error', handleDone);
-    };
-  }, [previewUrl, showModal]);
 
   const handlePhotoClick = useCallback(
     (photo: Photo) => {
       const index = photos.findIndex((p) => p.id === photo.id);
-      openPreview(photo, index);
+      openPreview(photo, index, 0);
     },
     [photos, openPreview],
   );
@@ -176,24 +260,87 @@ export default () => {
   const handlePrevious = useCallback(() => {
     if (currentPhotoIndex === null || currentPhotoIndex <= 0) return;
     const newIndex = currentPhotoIndex - 1;
-    openPreview(photos[newIndex], newIndex);
+    openPreview(photos[newIndex], newIndex, -1);
   }, [currentPhotoIndex, photos, openPreview]);
 
   const handleNext = useCallback(() => {
     if (currentPhotoIndex === null || currentPhotoIndex >= photos.length - 1) return;
     const newIndex = currentPhotoIndex + 1;
-    openPreview(photos[newIndex], newIndex);
+    openPreview(photos[newIndex], newIndex, 1);
   }, [currentPhotoIndex, photos, openPreview]);
 
   const closeModal = useCallback(() => {
     setShowModal(false);
     setTimeout(() => {
       setSelectedPhoto(null);
-      setPreviewUrl('');
-      setPlaceholderUrl('');
       setCurrentPhotoIndex(null);
-      setIsPreviewLoaded(false);
+      setSlideDirection(0);
     }, 200);
+  }, []);
+
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0].clientX;
+    touchStartYRef.current = e.touches[0].clientY;
+  }, []);
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (touchStartXRef.current === null || touchStartYRef.current === null) return;
+
+    const deltaX = Math.abs(e.touches[0].clientX - touchStartXRef.current);
+    const deltaY = Math.abs(e.touches[0].clientY - touchStartYRef.current);
+
+    // 水平滑动占优势时阻止默认滚动，避免切换图片时页面上下抖动
+    if (deltaX > deltaY && deltaX > 10) {
+      e.preventDefault();
+    }
+  }, []);
+
+  const handleTouchEnd = useCallback(
+    (e: React.TouchEvent) => {
+      if (touchStartXRef.current === null) return;
+
+      const endX = e.changedTouches[0].clientX;
+      const diff = touchStartXRef.current - endX;
+
+      if (Math.abs(diff) > SWIPE_THRESHOLD) {
+        if (diff > 0) {
+          handleNext();
+        } else {
+          handlePrevious();
+        }
+      }
+
+      touchStartXRef.current = null;
+      touchStartYRef.current = null;
+    },
+    [handleNext, handlePrevious],
+  );
+
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    dragStartXRef.current = e.clientX;
+  }, []);
+
+  const handleMouseUp = useCallback(
+    (e: React.MouseEvent) => {
+      if (dragStartXRef.current === null) return;
+
+      const diff = dragStartXRef.current - e.clientX;
+
+      if (Math.abs(diff) > SWIPE_THRESHOLD) {
+        if (diff > 0) {
+          handleNext();
+        } else {
+          handlePrevious();
+        }
+      }
+
+      dragStartXRef.current = null;
+    },
+    [handleNext, handlePrevious],
+  );
+
+  const handleMouseLeave = useCallback(() => {
+    dragStartXRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -219,6 +366,31 @@ export default () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showModal, handlePrevious, handleNext, closeModal]);
+
+  // 当前缩略图滚动到可视区域
+  useEffect(() => {
+    if (!showModal || !activeThumbnailRef.current || !thumbnailContainerRef.current) return;
+
+    const container = thumbnailContainerRef.current;
+    const active = activeThumbnailRef.current;
+    const containerRect = container.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+
+    const isOverflowing = container.scrollWidth > container.clientWidth;
+    if (!isOverflowing) return;
+
+    const targetScrollLeft =
+      activeRect.left -
+      containerRect.left +
+      container.scrollLeft -
+      containerRect.width / 2 +
+      activeRect.width / 2;
+
+    container.scrollTo({
+      left: targetScrollLeft,
+      behavior: 'smooth',
+    });
+  }, [currentPhotoIndex, showModal]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
@@ -248,7 +420,7 @@ export default () => {
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="fixed top-7 left-1/2 -translate-x-1/2 z-40 bg-white/10 backdrop-blur-md px-8 py-3 rounded-full border border-white/20"
+          className="fixed top-7 left-1/2 -translate-x-1/2 z-40 bg-white/10 backdrop-blur-md px-8 py-2 rounded-full border border-white/20"
         >
           <div className="flex items-center gap-3">
             <h2 className="text-white text-xl font-bold">{album.name}</h2>
@@ -275,106 +447,124 @@ export default () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 backdrop-blur-md bg-black/60 flex items-center justify-center z-50"
+            transition={{ duration: 0.25 }}
+            className="fixed inset-0 z-50 flex flex-col bg-black"
             onClick={closeModal}
           >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="relative flex items-center justify-center"
+            {/* 全屏模糊背景 */}
+            <div className="absolute inset-0 overflow-hidden">
+              <img
+                src={selectedPhoto.url}
+                alt=""
+                aria-hidden
+                className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-90"
+              />
+              <div className="absolute inset-0 bg-black/60" />
+            </div>
+
+            {/* 关闭按钮 */}
+            <button
+              className="absolute top-4 right-4 z-30 p-2.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
+              onClick={closeModal}
+            >
+              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+
+            {/* 顶部信息：切换时不重播入场动画，避免和滑动抢戏 */}
+            <div className="absolute top-4 left-4 z-30 flex flex-col gap-1 pointer-events-none">
+              <h3 className="text-white text-base font-medium line-clamp-1 max-w-[70vw] drop-shadow-md">
+                {selectedPhoto.title}
+              </h3>
+              <div className="flex items-center gap-3 text-gray-300 text-xs">
+                <span>
+                  {currentPhotoIndex + 1} / {photosTotal || photos.length}
+                </span>
+                <span>
+                  {selectedPhoto.width} × {selectedPhoto.height}
+                </span>
+              </div>
+            </div>
+
+            {/* 主图区域：占满顶部到缩略图条之间的全部空间 */}
+            <div
+              className="absolute inset-x-0 top-0 z-10 overflow-hidden select-none"
+              style={{ bottom: THUMBNAIL_BAR_HEIGHT }}
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              onMouseDown={handleMouseDown}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={handleMouseLeave}
+            >
+              <AnimatePresence initial={false} custom={slideDirection}>
+                <motion.div
+                  key={selectedPhoto.id}
+                  custom={slideDirection}
+                  variants={slideVariants}
+                  initial={slideDirection === 0 ? false : 'enter'}
+                  animate="center"
+                  exit="exit"
+                  transition={slideTransition}
+                  className="absolute inset-0"
+                >
+                  <PreviewSlide
+                    photo={selectedPhoto}
+                    canPrev={currentPhotoIndex > 0}
+                    canNext={currentPhotoIndex < photos.length - 1}
+                    onPrev={handlePrevious}
+                    onNext={handleNext}
+                  />
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            {/* 底部缩略图条 */}
+            <div
+              ref={thumbnailContainerRef}
+              className="absolute bottom-0 left-0 right-0 z-20 flex items-center gap-1 px-2 py-0 overflow-x-auto"
+              style={{ height: THUMBNAIL_BAR_HEIGHT }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div
-                key={currentPhotoIndex}
-                style={getPreviewBoxStyle(selectedPhoto.width, selectedPhoto.height)}
-                className="relative rounded-2xl overflow-hidden bg-gray-900"
-              >
-                {/* 占位图：网格缩略图，通常已在缓存中，立即显示 */}
-                <img
-                  src={placeholderUrl}
-                  alt=""
-                  aria-hidden
-                  className={`absolute inset-0 w-full h-full object-contain blur-xl scale-105 transition-opacity duration-500 ${isPreviewLoaded ? 'opacity-0' : 'opacity-100'
-                    }`}
-                />
-
-                {/* 高清预览：加载完成后从模糊渐变为清晰 */}
-                <motion.img
-                  src={previewUrl}
-                  alt={selectedPhoto.title}
-                  initial={{ opacity: 0, filter: 'blur(24px)' }}
-                  animate={{
-                    opacity: isPreviewLoaded ? 1 : 0,
-                    filter: isPreviewLoaded ? 'blur(0px)' : 'blur(24px)',
-                  }}
-                  transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
-                  className="absolute inset-0 w-full h-full object-contain"
-                />
-
-                {/* 加载中微光扫过效果 */}
-                {!isPreviewLoaded && (
-                  <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-shimmer" />
-                  </div>
-                )}
-
-                {currentPhotoIndex > 0 && (
+              {photos.map((photo, index) => {
+                const isActive = index === currentPhotoIndex;
+                return (
                   <button
-                    className="flex justify-center items-center absolute left-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handlePrevious();
+                    key={photo.id}
+                    ref={isActive ? activeThumbnailRef : undefined}
+                    onClick={() => {
+                      const direction =
+                        currentPhotoIndex === null || index === currentPhotoIndex
+                          ? 0
+                          : index > currentPhotoIndex
+                            ? 1
+                            : -1;
+                      openPreview(photo, index, direction);
+                    }}
+                    className={`relative shrink-0 overflow-hidden transition-all duration-200 cursor-pointer ${isActive
+                        ? 'opacity-100'
+                        : 'opacity-60 hover:opacity-90'
+                      }`}
+                    style={{
+                      height: THUMBNAIL_HEIGHT,
+                      aspectRatio: `${photo.width || 1} / ${photo.height || 1}`,
                     }}
                   >
-                    <IoChevronBack className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
+                    <img
+                      src={photo.url}
+                      alt={photo.title}
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                    />
+                    {isActive && (
+                      <div className="absolute inset-0 bg-white/10" />
+                    )}
                   </button>
-                )}
-
-                {currentPhotoIndex < photos.length - 1 && (
-                  <button
-                    className="flex justify-center items-center absolute right-4 top-1/2 z-10 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleNext();
-                    }}
-                  >
-                    <IoChevronForward className="sm:w-8 sm:h-8 w-4 h-4 text-white" />
-                  </button>
-                )}
-
-                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent p-6 pt-20">
-                  <motion.div key={currentPhotoIndex} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.2 }}>
-                    {/* <h3 className="text-white text-2xl font-medium mb-2 w-10/12 line-clamp-1 break-all">{selectedPhoto.title}</h3> */}
-
-                    {selectedPhoto.description && <p className="text-white/70 leading-relaxed mb-3">{selectedPhoto.description}</p>}
-
-                    <div className="flex items-center gap-4 text-gray-300">
-                      <div className="flex items-center gap-2">
-                        <BsCalendar className="w-4 h-4" />
-                        <p className="text-sm">{selectedPhoto.create_time}</p>
-                      </div>
-                      <div className="text-sm text-gray-400">
-                        {selectedPhoto.width} × {selectedPhoto.height}
-                      </div>
-                      <div className="text-sm text-gray-400">
-                        {currentPhotoIndex + 1} / {photosTotal || photos.length}
-                      </div>
-                    </div>
-                  </motion.div>
-                </div>
-
-                <button
-                  className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-                  onClick={closeModal}
-                >
-                  <svg className="sm:w-6 sm:h-6 w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-            </motion.div>
+                );
+              })}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
