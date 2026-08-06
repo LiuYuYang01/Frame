@@ -12,8 +12,12 @@ export interface Footprint {
   position?: string;
   /** 封面图片 URL */
   cover?: string;
-  /** 照片列表 */
-  images?: string[];
+  /** 关联相册 ID */
+  album_id?: number;
+  /** 关联相册名称（列表/详情接口附带） */
+  album_name?: string;
+  /** 关联相册封面（列表/详情接口附带，用于地图标记 fallback） */
+  album_cover?: string;
   /** 创建时间 */
   create_time: string;
 }

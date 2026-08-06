@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Modal, ModalContent, ModalHeader, ModalBody, useDisclosure } from '@heroui/react';
 import type { Footprint } from '@/types/app/footprint';
 import { getMapListAPI } from '@/api/footprint';
+import { getAlbumPhotosAPI } from '@/api/album';
+import { getOriginalImageUrl } from '@/utils/image';
 import { PhotoProvider, PhotoView } from 'react-photo-view';
 import 'react-photo-view/dist/react-photo-view.css';
 import dayjs from 'dayjs';
@@ -70,12 +73,15 @@ const loadAMapScript = () => {
 };
 
 export default function MapContainer() {
+  const navigate = useNavigate();
   const { isOpen, onOpen, onOpenChange } = useDisclosure();
   const [isDismissable, setIsDismissable] = useState(true);
   const [list, setList] = useState<Footprint[]>([]);
   const [data, setData] = useState<Footprint>({} as Footprint);
   const [isLoading, setIsLoading] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [albumImages, setAlbumImages] = useState<string[]>([]);
+  const [albumLoading, setAlbumLoading] = useState(false);
   const mapRef = useRef<any>(null);
   const infoWindowRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
@@ -182,7 +188,7 @@ export default function MapContainer() {
       if (!position) return;
 
       positions.push(position);
-      const coverImage = footprint.cover || footprint.images?.[0];
+      const coverImage = footprint.cover || footprint.album_cover;
 
       const marker = new (window as any).AMap.Marker({
         position,
@@ -268,6 +274,51 @@ export default function MapContainer() {
     }
   }, [mapReady, list]);
 
+  // 弹窗打开时，根据关联相册加载照片
+  useEffect(() => {
+    if (!isOpen) {
+      setAlbumImages([]);
+      return;
+    }
+
+    const albumId = data?.album_id;
+    if (!albumId) {
+      setAlbumImages([]);
+      return;
+    }
+
+    let cancelled = false;
+    const loadAlbumImages = async () => {
+      try {
+        setAlbumLoading(true);
+        const { data: resData } = await getAlbumPhotosAPI(albumId);
+        if (cancelled) return;
+        const urls = (resData.result || [])
+          .map((photo) => getOriginalImageUrl(photo.url, photo.original_url))
+          .filter(Boolean);
+        setAlbumImages(urls);
+      } catch (error) {
+        console.error('加载相册照片失败:', error);
+        if (!cancelled) setAlbumImages([]);
+      } finally {
+        if (!cancelled) setAlbumLoading(false);
+      }
+    };
+
+    loadAlbumImages();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, data?.album_id]);
+
+  const handleViewFullAlbum = () => {
+    if (data?.album_id) {
+      onOpenChange();
+      navigate(`/photo/${data.album_id}`);
+    }
+  };
+
   return (
     <>
       <Nav />
@@ -306,38 +357,56 @@ export default function MapContainer() {
                 <div className="flex flex-col">
                   <div className="flex flex-col justify-between w-full mb-8">
                     <p className="overflow-auto max-h-[210px] text-[#d6d6d6] px-[5px]">{data?.content}</p>
-                    {/* <div className="text-sm text-end text-[#a5a5a5] pt-2">
-                      <p>时间：{dayjs(data?.create_time).format('YYYY-MM-DD HH:mm')}</p>
-                      <p>地址：{data?.address}</p>
-                    </div> */}
                   </div>
 
                   <div
-                    className={`overflow-auto flex justify-center w-full ${data?.images?.length !== 1 ? 'max-h-96' : ''
-                      } mb-5`}
+                    className={`overflow-auto flex justify-center w-full ${albumImages.length !== 1 ? 'max-h-96' : ''} mb-5`}
                   >
-                    <PhotoProvider
-                      speed={() => 800}
-                      easing={(type) =>
-                        type === 2 ? 'cubic-bezier(0.36, 0, 0.66, -0.56)' : 'cubic-bezier(0.34, 1.56, 0.64, 1)'
-                      }
-                      onVisibleChange={(visible) => {
-                        setIsDismissable(!visible);
-                      }}
-                    >
-                      <Masonry
-                        breakpointCols={getMasonryBreakpoints(data?.images?.length || 0)}
-                        className="masonry_grid"
-                        columnClassName="masonry_grid_column"
+                    {albumLoading ? (
+                      <div className="flex items-center justify-center py-10">
+                        <div className="w-10 h-10 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
+                      </div>
+                    ) : albumImages.length > 0 ? (
+                      <PhotoProvider
+                        speed={() => 800}
+                        easing={(type) =>
+                          type === 2 ? 'cubic-bezier(0.36, 0, 0.66, -0.56)' : 'cubic-bezier(0.34, 1.56, 0.64, 1)'
+                        }
+                        onVisibleChange={(visible) => {
+                          setIsDismissable(!visible);
+                        }}
                       >
-                        {data?.images?.map((item, index) => (
-                          <PhotoView src={item} key={index}>
-                            <img loading="lazy" decoding="async" src={item} alt="" className="rounded-2xl w-full aspect-[4/3] object-cover mb-3 cursor-pointer" />
-                          </PhotoView>
-                        ))}
-                      </Masonry>
-                    </PhotoProvider>
+                        <Masonry
+                          breakpointCols={getMasonryBreakpoints(albumImages.length)}
+                          className="masonry_grid"
+                          columnClassName="masonry_grid_column"
+                        >
+                          {albumImages.map((item, index) => (
+                            <PhotoView src={item} key={index}>
+                              <img loading="lazy" decoding="async" src={item} alt="" className="rounded-2xl w-full aspect-[4/3] object-cover mb-3 cursor-pointer" />
+                            </PhotoView>
+                          ))}
+                        </Masonry>
+                      </PhotoProvider>
+                    ) : (
+                      <div className="flex items-center justify-center py-10 text-white/50">暂无照片</div>
+                    )}
                   </div>
+
+                  {data?.album_id && (
+                    <div className="flex justify-center mb-3">
+                      <button
+                        onClick={handleViewFullAlbum}
+                        className="flex items-center gap-1 px-5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm font-semibold transition-all duration-200 border border-white/20 cursor-pointer"
+                      >
+                        查看完整相册
+                        {data?.album_name && <span className="text-white/70">· {data.album_name}</span>}
+                        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current">
+                          <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z" />
+                        </svg>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </ModalBody>
             </>
