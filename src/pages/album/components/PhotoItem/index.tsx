@@ -171,7 +171,7 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
               initial={{ y: 10, opacity: 0 }}
               animate={{ y: isHovered ? 0 : 10, opacity: isHovered ? 1 : 0 }}
               transition={{ duration: 0.3, delay: 0.2 }}
-              className="text-white font-medium text-xs break-all w-[95%] line-clamp-1"
+              className="text-white font-medium text-md break-all w-[95%] line-clamp-1"
             >
               {photo.title}
             </motion.h3>
