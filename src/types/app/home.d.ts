@@ -12,6 +12,8 @@ export interface Photo {
   width: number;
   /** 照片高度（像素） */
   height: number;
+  /** 文件大小（字节） */
+  size: number;
   /** 照片标题 */
   title: string;
   /** 照片日期（格式化后的字符串） */

@@ -8,15 +8,19 @@ import { mapApiPhotosToDisplayPhotos } from '@/utils/photoMapper';
 import { buildPublicAlbumList } from '@/utils/albumList';
 import { getOriginalImageUrl } from '@/utils/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
+import { IoChevronBack, IoChevronForward, IoInformationCircleOutline } from 'react-icons/io5';
 import { Button } from '@heroui/react';
 import NullSvg from '@/assets/svg/null.svg';
+import { formatFileSize } from '@/utils/formatSize';
 
 const THUMBNAIL_HEIGHT = 72;
 const THUMBNAIL_BAR_HEIGHT = 80;
 
 const PHOTOS_PAGE_SIZE = 40;
 const SWIPE_THRESHOLD = 64;
+
+// 会话内记忆信息面板开关状态，避免每次打开预览都重置
+let rememberShowInfo = true;
 
 const getPhotoUrl = (photo: Photo) => getOriginalImageUrl(photo.url, photo.original_url);
 
@@ -38,19 +42,7 @@ const slideTransition = {
 };
 
 /** 单张预览：缩略图立刻显示，高清加载完再叠上；状态自包含，避免进出场串图 */
-const PreviewSlide = ({
-  photo,
-  canPrev,
-  canNext,
-  onPrev,
-  onNext,
-}: {
-  photo: Photo;
-  canPrev: boolean;
-  canNext: boolean;
-  onPrev: () => void;
-  onNext: () => void;
-}) => {
+const PreviewSlide = ({ photo }: { photo: Photo }) => {
   const thumbUrl = photo.url;
   const hdUrl = getPhotoUrl(photo);
   const [hdLoaded, setHdLoaded] = useState(false);
@@ -103,35 +95,6 @@ const PreviewSlide = ({
           className="absolute inset-0 h-full w-full object-contain transition-opacity duration-300"
           style={{ opacity: hdLoaded ? 1 : 0 }}
         />
-
-        {/* PC：仅悬停主图时显示；移动端隐藏 */}
-        {canPrev && (
-          <button
-            type="button"
-            aria-label="上一张"
-            className="pointer-events-none absolute left-2 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white opacity-0 backdrop-blur-md transition-all duration-200 hover:bg-black/50 sm:flex sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 cursor-pointer"
-            onClick={(e) => {
-              e.stopPropagation();
-              onPrev();
-            }}
-          >
-            <IoChevronBack className="h-6 w-6" />
-          </button>
-        )}
-
-        {canNext && (
-          <button
-            type="button"
-            aria-label="下一张"
-            className="pointer-events-none absolute right-2 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white opacity-0 backdrop-blur-md transition-all duration-200 hover:bg-black/50 sm:flex sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 cursor-pointer"
-            onClick={(e) => {
-              e.stopPropagation();
-              onNext();
-            }}
-          >
-            <IoChevronForward className="h-6 w-6" />
-          </button>
-        )}
       </div>
     </div>
   );
@@ -147,6 +110,7 @@ export default () => {
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [showInfo, setShowInfo] = useState(() => rememberShowInfo);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [slideDirection, setSlideDirection] = useState(0);
@@ -278,6 +242,13 @@ export default () => {
     }, 200);
   }, []);
 
+  const toggleInfoPanel = useCallback(() => {
+    setShowInfo((prev) => {
+      rememberShowInfo = !prev;
+      return !prev;
+    });
+  }, []);
+
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     touchStartXRef.current = e.touches[0].clientX;
     touchStartYRef.current = e.touches[0].clientY;
@@ -392,6 +363,9 @@ export default () => {
     });
   }, [currentPhotoIndex, showModal]);
 
+  // 从标题后缀提取格式徽章文案（mapper 已保证标题带真实后缀）
+  const selectedFileFormat = selectedPhoto?.title.match(/\.([a-zA-Z0-9]+)$/)?.[1]?.toUpperCase();
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
       {isLoading && photos.length === 0 && (
@@ -462,15 +436,29 @@ export default () => {
               <div className="absolute inset-0 bg-black/25" />
             </div>
 
-            {/* 关闭按钮 */}
-            <button
-              className="absolute top-4 right-4 z-30 p-2.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all duration-200 border border-white/20 cursor-pointer"
-              onClick={closeModal}
-            >
-              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+            {/* 顶部操作组：位置固定不动，面板展开时正好嵌入面板头部右上角，避免按钮漂移的怪异感 */}
+            <div className="absolute top-3 right-3 z-30 flex items-center gap-0.5 rounded-full border border-white/15 bg-black/30 p-1 backdrop-blur-md">
+              <button
+                type="button"
+                aria-label={showInfo ? '隐藏文件信息' : '显示文件信息'}
+                className={`rounded-full p-1.5 cursor-pointer ${showInfo ? 'bg-white text-gray-900' : 'text-white hover:bg-white/15'}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleInfoPanel();
+                }}
+              >
+                <IoInformationCircleOutline className="h-4 w-4" />
+              </button>
+              <button
+                aria-label="关闭预览"
+                className="rounded-full p-1.5 text-white hover:bg-white/15 cursor-pointer"
+                onClick={closeModal}
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
 
             {/* 顶部信息：切换时不重播入场动画，避免和滑动抢戏 */}
             {/* <div className="absolute top-4 left-4 z-30 flex flex-col gap-1 pointer-events-none">
@@ -510,16 +498,80 @@ export default () => {
                   transition={slideTransition}
                   className="absolute inset-0"
                 >
-                  <PreviewSlide
-                    photo={selectedPhoto}
-                    canPrev={currentPhotoIndex > 0}
-                    canNext={currentPhotoIndex < photos.length - 1}
-                    onPrev={handlePrevious}
-                    onNext={handleNext}
-                  />
+                  <PreviewSlide photo={selectedPhoto} />
                 </motion.div>
               </AnimatePresence>
+
+              {/* PC：左右切换按钮固定在视口左右两侧、垂直居中；移动端隐藏（用滑动切换） */}
+              {currentPhotoIndex > 0 && (
+                <button
+                  type="button"
+                  aria-label="上一张"
+                  className="absolute left-4 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white backdrop-blur-md transition-all duration-200 hover:bg-black/50 sm:flex cursor-pointer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePrevious();
+                  }}
+                >
+                  <IoChevronBack className="h-6 w-6" />
+                </button>
+              )}
+
+              {currentPhotoIndex < photos.length - 1 && (
+                <button
+                  type="button"
+                  aria-label="下一张"
+                  className={`absolute right-4 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white backdrop-blur-md transition-all duration-200 hover:bg-black/50 sm:flex cursor-pointer ${showInfo ? 'sm:-translate-x-80' : ''}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleNext();
+                  }}
+                >
+                  <IoChevronForward className="h-6 w-6" />
+                </button>
+              )}
             </div>
+
+            {/* 文件信息面板：悬浮覆盖式，不改变主图居中与缩略图布局；桌面靠右，移动端为底部抽屉（收起时多位移一个缩略图条高度，避免在条的透明背景后透出） */}
+            <aside
+              className={`absolute left-0 right-0 z-20 flex flex-col gap-4 rounded-t-2xl border-t border-white/10 bg-black/45 p-6 backdrop-blur-xl transition-transform duration-200 sm:left-auto sm:top-0 sm:w-80 sm:rounded-none sm:border-t-0 sm:border-l ${showInfo ? 'translate-y-0 sm:translate-x-0' : 'translate-y-[calc(100%_+_5rem)] sm:translate-y-0 sm:translate-x-full'}`}
+              style={{ bottom: THUMBNAIL_BAR_HEIGHT }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-baseline justify-between sm:pr-16">
+                <span className="text-xs tracking-[0.2em] text-white/50">文件信息</span>
+                <span className="text-xs tabular-nums text-white/50">
+                  {currentPhotoIndex + 1} / {photosTotal || photos.length}
+                </span>
+              </div>
+
+              <h3 className="truncate text-base font-medium text-white" title={selectedPhoto.title}>
+                {selectedPhoto.title}
+              </h3>
+
+              {selectedFileFormat && (
+                <span className="w-fit rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/70">{selectedFileFormat}</span>
+              )}
+
+              {selectedPhoto.description && (
+                <p className="line-clamp-3 text-sm leading-relaxed text-white/60">{selectedPhoto.description}</p>
+              )}
+
+              <div className="my-1 h-px bg-white/10" />
+
+              <div className="flex flex-col gap-3 text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm text-white/50">尺寸</span>
+                  <span className="tabular-nums text-white/90">
+                    {selectedPhoto.width} × {selectedPhoto.height}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm text-white/50">文件大小</span>
+                  <span className="tabular-nums text-white/90">{selectedPhoto.size > 0 ? formatFileSize(selectedPhoto.size) : '未知'}</span>
+                </div>
+              </div>
+            </aside>
 
             {/* 底部缩略图条 */}
             <div

@@ -59,6 +59,7 @@ export const mapApiPhotoToDisplayPhoto = (apiPhoto: ApiPhoto): DisplayPhoto => {
     original_url: apiPhoto.original_url,
     width: apiPhoto.width || 4,
     height: apiPhoto.height || 3,
+    size: apiPhoto.size || 0,
     title: formatPhotoTitle(apiPhoto.name, apiPhoto.url, apiPhoto.original_url, apiPhoto.type),
     create_time: formatDate(apiPhoto.create_time),
     description: apiPhoto.description || '',
