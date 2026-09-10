@@ -117,7 +117,7 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
       style={{
         ...containerStyle,
         boxShadow: isHovered
-          ? '0 20px 40px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1)'
+          ? '0 20px 40px rgba(0, 0, 0, 0.3)'
           : '0 4px 8px rgba(0, 0, 0, 0.1)',
       }}
     >
@@ -135,21 +135,26 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
         </div>
       )}
 
-      {/* 图片：列表用缩略图；缓存命中靠 complete 补状态 */}
+      {/* 图片：列表用缩略图；缓存命中靠 complete 补状态；外层常态比容器大一圈，缩放采样的边缘始终在裁剪区外，避免 GPU 重采样在边缘渗出白线 */}
       {!imageError && photo.url && (
-        <img
-          ref={imgRef}
-          key={photo.url}
-          src={photo.url}
-          alt={photo.title}
-          decoding="async"
-          onLoad={handleImageLoad}
-          onError={handleImageError}
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-200 ${
-            imageLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
+        <div className="absolute -inset-1 transition-transform duration-500 ease-out group-hover:scale-105">
+          <img
+            ref={imgRef}
+            key={photo.url}
+            src={photo.url}
+            alt={photo.title}
+            decoding="async"
+            onLoad={handleImageLoad}
+            onError={handleImageError}
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-200 ${
+              imageLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </div>
       )}
+
+      {/* 悬停黑色蒙版 */}
+      <div className="absolute inset-0 bg-black/40 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
       {/* 悬停遮罩 - 底部信息布局 */}
       {imageLoaded && (

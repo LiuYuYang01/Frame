@@ -63,6 +63,7 @@ export const mapApiPhotoToDisplayPhoto = (apiPhoto: ApiPhoto): DisplayPhoto => {
     title: formatPhotoTitle(apiPhoto.name, apiPhoto.url, apiPhoto.original_url, apiPhoto.type),
     create_time: formatDate(apiPhoto.create_time),
     description: apiPhoto.description || '',
+    tags: apiPhoto.tags || [],
   };
 };
 

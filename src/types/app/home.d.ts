@@ -20,4 +20,6 @@ export interface Photo {
   create_time: string;
   /** 照片描述 */
   description: string;
+  /** 照片标签 */
+  tags: string[];
 }

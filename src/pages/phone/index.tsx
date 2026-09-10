@@ -20,7 +20,7 @@ const PHOTOS_PAGE_SIZE = 40;
 const SWIPE_THRESHOLD = 64;
 
 // 会话内记忆信息面板开关状态，避免每次打开预览都重置
-let rememberShowInfo = true;
+let rememberShowInfo = false;
 
 const getPhotoUrl = (photo: Photo) => getOriginalImageUrl(photo.url, photo.original_url);
 
@@ -46,8 +46,6 @@ const PreviewSlide = ({ photo }: { photo: Photo }) => {
   const thumbUrl = photo.url;
   const hdUrl = getPhotoUrl(photo);
   const [hdLoaded, setHdLoaded] = useState(false);
-  const width = photo.width || 1;
-  const height = photo.height || 1;
 
   useEffect(() => {
     setHdLoaded(false);
@@ -69,33 +67,22 @@ const PreviewSlide = ({ photo }: { photo: Photo }) => {
   }, [hdUrl]);
 
   return (
-    <div className="flex h-full w-full items-center justify-center">
-      {/* 包裹层按真实比例收缩到可见主图范围 */}
-      <div
-        className="group relative"
-        style={{
-          aspectRatio: `${width} / ${height}`,
-          width: `min(100%, calc((100vh - ${THUMBNAIL_BAR_HEIGHT}px) * ${width} / ${height}))`,
-          height: `min(100%, calc(100vw * ${height} / ${width}))`,
-          maxWidth: '100%',
-          maxHeight: '100%',
-        }}
-      >
-        <img
-          src={thumbUrl}
-          alt=""
-          aria-hidden
-          className="absolute inset-0 h-full w-full object-contain"
-          draggable={false}
-        />
-        <img
-          src={hdUrl}
-          alt={photo.title}
-          draggable={false}
-          className="absolute inset-0 h-full w-full object-contain transition-opacity duration-300"
-          style={{ opacity: hdLoaded ? 1 : 0 }}
-        />
-      </div>
+    <div className="relative h-full w-full">
+      {/* object-contain 在整个预览区内自适应缩放并恒定居中，不依赖视口单位计算 */}
+      <img
+        src={thumbUrl}
+        alt=""
+        aria-hidden
+        className="absolute inset-0 h-full w-full object-contain"
+        draggable={false}
+      />
+      <img
+        src={hdUrl}
+        alt={photo.title}
+        draggable={false}
+        className="absolute inset-0 h-full w-full object-contain transition-opacity duration-300"
+        style={{ opacity: hdLoaded ? 1 : 0 }}
+      />
     </div>
   );
 };
@@ -366,6 +353,17 @@ export default () => {
   // 从标题后缀提取格式徽章文案（mapper 已保证标题带真实后缀）
   const selectedFileFormat = selectedPhoto?.title.match(/\.([a-zA-Z0-9]+)$/)?.[1]?.toUpperCase();
 
+  // 元信息行：格式 · 尺寸 · 大小
+  const selectedMetaLine = selectedPhoto
+    ? [
+        selectedFileFormat,
+        `${selectedPhoto.width} × ${selectedPhoto.height}`,
+        selectedPhoto.size > 0 ? formatFileSize(selectedPhoto.size) : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
       {isLoading && photos.length === 0 && (
@@ -475,9 +473,9 @@ export default () => {
               </div>
             </div> */}
 
-            {/* 主图区域：占满顶部到缩略图条之间的全部空间 */}
+            {/* 主图区域：占满顶部到缩略图条之间的空间；桌面端面板打开时右侧让位，让图片在可见区域内居中 */}
             <div
-              className="absolute inset-x-0 top-0 z-10 overflow-hidden select-none"
+              className={`absolute inset-x-0 top-0 z-10 overflow-hidden select-none transition-[right] duration-200 ${showInfo ? 'sm:right-80' : ''}`}
               style={{ bottom: THUMBNAIL_BAR_HEIGHT }}
               onClick={(e) => e.stopPropagation()}
               onTouchStart={handleTouchStart}
@@ -521,7 +519,7 @@ export default () => {
                 <button
                   type="button"
                   aria-label="下一张"
-                  className={`absolute right-4 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white backdrop-blur-md transition-all duration-200 hover:bg-black/50 sm:flex cursor-pointer ${showInfo ? 'sm:-translate-x-80' : ''}`}
+                  className="absolute right-4 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white backdrop-blur-md transition-all duration-200 hover:bg-black/50 sm:flex cursor-pointer"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleNext();
@@ -549,28 +547,23 @@ export default () => {
                 {selectedPhoto.title}
               </h3>
 
-              {selectedFileFormat && (
-                <span className="w-fit rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/70">{selectedFileFormat}</span>
+              {/* 元信息行：格式 · 尺寸 · 大小 */}
+              <p className="text-xs tabular-nums text-white/50">{selectedMetaLine}</p>
+
+              {/* 标签徽章 */}
+              {selectedPhoto.tags.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {selectedPhoto.tags.map((tag) => (
+                    <span key={tag} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/70">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
               )}
 
               {selectedPhoto.description && (
                 <p className="line-clamp-3 text-sm leading-relaxed text-white/60">{selectedPhoto.description}</p>
               )}
-
-              <div className="my-1 h-px bg-white/10" />
-
-              <div className="flex flex-col gap-3 text-sm">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-sm text-white/50">尺寸</span>
-                  <span className="tabular-nums text-white/90">
-                    {selectedPhoto.width} × {selectedPhoto.height}
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-sm text-white/50">文件大小</span>
-                  <span className="tabular-nums text-white/90">{selectedPhoto.size > 0 ? formatFileSize(selectedPhoto.size) : '未知'}</span>
-                </div>
-              </div>
             </aside>
 
             {/* 底部缩略图条 */}
