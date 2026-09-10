@@ -450,7 +450,7 @@ export default () => {
             </div>
 
             {/* 顶部操作组：位置固定不动，面板展开时正好嵌入面板头部右上角，避免按钮漂移的怪异感 */}
-            <div className="absolute top-3 right-3 z-30 flex items-center gap-0.5 rounded-full border border-white/15 bg-black/30 p-1 backdrop-blur-md">
+            <div className="absolute top-3 right-3 z-30 flex items-center gap-1 rounded-full border border-white/15 bg-black/30 p-1.5 backdrop-blur-md">
               <button
                 type="button"
                 aria-label={showInfo ? '隐藏文件信息' : '显示文件信息'}
@@ -566,11 +566,12 @@ export default () => {
 
             {/* 文件信息面板：悬浮覆盖式，不改变主图居中与缩略图布局；桌面靠右，移动端为底部抽屉（收起时多位移一个缩略图条高度，避免在条的透明背景后透出） */}
             <aside
-              className={`absolute left-0 right-0 z-20 flex flex-col gap-4 rounded-t-2xl border-t border-white/10 bg-black/45 p-6 backdrop-blur-xl transition-transform duration-200 sm:left-auto sm:top-0 sm:w-80 sm:rounded-none sm:border-t-0 sm:border-l ${showInfo ? 'translate-y-0 sm:translate-x-0' : 'translate-y-[calc(100%_+_5rem)] sm:translate-y-0 sm:translate-x-full'}`}
-              style={{ bottom: THUMBNAIL_BAR_HEIGHT }}
+              className={`absolute left-0 right-0 z-20 flex flex-col gap-4 rounded-t-2xl border-t border-white/10 bg-black/45 p-6 pb-28 backdrop-blur-xl transition-transform duration-200 sm:left-auto sm:top-0 sm:w-80 sm:rounded-none sm:border-t-0 sm:border-l sm:pb-6 ${showInfo ? 'translate-y-0 sm:translate-x-0' : 'translate-y-[calc(100%_+_5rem)] sm:translate-y-0 sm:translate-x-full'}`}
+              style={{ bottom: 0 }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-baseline justify-between sm:pr-16">
+              {/* 标签和序号靠左成组，右上角留给操作按钮，避免序号顶到按钮上 */}
+              <div className="flex items-baseline gap-3">
                 <span className="text-xs tracking-[0.2em] text-white/50">文件信息</span>
                 <span className="text-xs tabular-nums text-white/50">
                   {currentPhotoIndex + 1} / {photosTotal || photos.length}
@@ -641,10 +642,10 @@ export default () => {
               )}
             </aside>
 
-            {/* 底部缩略图条 */}
+            {/* 底部缩略图条：与主图区域同宽，保证居中基准一致 */}
             <div
               ref={thumbnailContainerRef}
-              className="absolute bottom-0 left-0 right-0 z-20 flex items-center gap-1 px-2 py-0 overflow-x-auto"
+              className={`absolute inset-x-0 bottom-0 z-20 flex items-center gap-1 px-2 py-0 overflow-x-auto transition-[right] duration-200 ${showInfo ? 'sm:right-80' : ''}`}
               style={{ height: THUMBNAIL_BAR_HEIGHT }}
               onClick={(e) => e.stopPropagation()}
             >
