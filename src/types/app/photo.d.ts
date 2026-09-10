@@ -12,6 +12,8 @@ export interface Photo {
   height?: number;
   type: string;
   tags?: string[];
+  camera?: string;
+  location?: string;
   create_time: string;
   albums?: Album[];
 }

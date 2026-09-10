@@ -107,6 +107,8 @@ export default () => {
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
   const dragStartXRef = useRef<number | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
 
   const hasMore = photos.length < photosTotal;
 
@@ -350,19 +352,32 @@ export default () => {
     });
   }, [currentPhotoIndex, showModal]);
 
+  // 监听预览区尺寸变化（含信息面板开合时的宽度过渡），用于计算照片实际显示区域
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const update = () => setStageSize({ w: el.clientWidth, h: el.clientHeight });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [showModal]);
+
   // 从标题后缀提取格式徽章文案（mapper 已保证标题带真实后缀）
   const selectedFileFormat = selectedPhoto?.title.match(/\.([a-zA-Z0-9]+)$/)?.[1]?.toUpperCase();
 
-  // 元信息行：格式 · 尺寸 · 大小
-  const selectedMetaLine = selectedPhoto
-    ? [
-        selectedFileFormat,
-        `${selectedPhoto.width} × ${selectedPhoto.height}`,
-        selectedPhoto.size > 0 ? formatFileSize(selectedPhoto.size) : '',
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
+  // object-contain 居中后照片的实际渲染矩形，图注渐变需贴合它而不是整个预览区
+  const captionRect = (() => {
+    if (!stageSize.w || !selectedPhoto?.width || !selectedPhoto?.height) return null;
+    const scale = Math.min(stageSize.w / selectedPhoto.width, stageSize.h / selectedPhoto.height);
+    const dispW = selectedPhoto.width * scale;
+    const dispH = selectedPhoto.height * scale;
+    return {
+      left: (stageSize.w - dispW) / 2,
+      width: dispW,
+      bottom: (stageSize.h - dispH) / 2,
+    };
+  })();
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
@@ -475,6 +490,7 @@ export default () => {
 
             {/* 主图区域：占满顶部到缩略图条之间的空间；桌面端面板打开时右侧让位，让图片在可见区域内居中 */}
             <div
+              ref={stageRef}
               className={`absolute inset-x-0 top-0 z-10 overflow-hidden select-none transition-[right] duration-200 ${showInfo ? 'sm:right-80' : ''}`}
               style={{ bottom: THUMBNAIL_BAR_HEIGHT }}
               onClick={(e) => e.stopPropagation()}
@@ -528,6 +544,24 @@ export default () => {
                   <IoChevronForward className="h-6 w-6" />
                 </button>
               )}
+
+              {/* 图注：拍摄时的感受/记录，贴合照片实际显示区域，有文案才显示 */}
+              {selectedPhoto.description && (
+                <div
+                  className="pointer-events-none absolute z-20 bg-linear-to-t from-black/60 via-black/30 to-transparent px-5 pt-16 pb-5"
+                  style={captionRect ?? { left: 0, right: 0, bottom: 0 }}
+                >
+                  <motion.p
+                    key={selectedPhoto.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.1, ease: 'easeOut' }}
+                    className="mx-auto max-w-2xl text-center text-sm leading-relaxed text-white/90 line-clamp-3"
+                  >
+                    {selectedPhoto.description}
+                  </motion.p>
+                </div>
+              )}
             </div>
 
             {/* 文件信息面板：悬浮覆盖式，不改变主图居中与缩略图布局；桌面靠右，移动端为底部抽屉（收起时多位移一个缩略图条高度，避免在条的透明背景后透出） */}
@@ -547,8 +581,53 @@ export default () => {
                 {selectedPhoto.title}
               </h3>
 
-              {/* 元信息行：格式 · 尺寸 · 大小 */}
-              <p className="text-xs tabular-nums text-white/50">{selectedMetaLine}</p>
+              {/* 文件信息：有值才展示 */}
+              <div className="space-y-1.5 text-xs">
+                {selectedFileFormat && (
+                  <div className="flex gap-3">
+                    <span className="w-14 shrink-0 text-white/40">图片格式</span>
+                    <span className="text-white/75">{selectedFileFormat}</span>
+                  </div>
+                )}
+                {selectedPhoto.width > 0 && selectedPhoto.height > 0 && (
+                  <div className="flex gap-3">
+                    <span className="w-14 shrink-0 text-white/40">图片尺寸</span>
+                    <span className="tabular-nums text-white/75">
+                      {selectedPhoto.width} × {selectedPhoto.height}
+                    </span>
+                  </div>
+                )}
+                {selectedPhoto.size > 0 && (
+                  <div className="flex gap-3">
+                    <span className="w-14 shrink-0 text-white/40">图片大小</span>
+                    <span className="tabular-nums text-white/75">{formatFileSize(selectedPhoto.size)}</span>
+                  </div>
+                )}
+                {album?.name && (
+                  <div className="flex gap-3">
+                    <span className="w-14 shrink-0 text-white/40">所属相册</span>
+                    <span className="truncate text-white/75" title={album.name}>
+                      {album.name}
+                    </span>
+                  </div>
+                )}
+                {selectedPhoto.location && (
+                  <div className="flex gap-3">
+                    <span className="w-14 shrink-0 text-white/40">拍摄地点</span>
+                    <span className="truncate text-white/75" title={selectedPhoto.location}>
+                      {selectedPhoto.location}
+                    </span>
+                  </div>
+                )}
+                {selectedPhoto.camera && (
+                  <div className="flex gap-3">
+                    <span className="w-14 shrink-0 text-white/40">拍摄设备</span>
+                    <span className="truncate text-white/75" title={selectedPhoto.camera}>
+                      {selectedPhoto.camera}
+                    </span>
+                  </div>
+                )}
+              </div>
 
               {/* 标签徽章 */}
               {selectedPhoto.tags.length > 0 && (
@@ -560,10 +639,6 @@ export default () => {
                   ))}
                 </div>
               )}
-
-              {selectedPhoto.description && (
-                <p className="line-clamp-3 text-sm leading-relaxed text-white/60">{selectedPhoto.description}</p>
-              )}
             </aside>
 
             {/* 底部缩略图条 */}
@@ -573,42 +648,45 @@ export default () => {
               style={{ height: THUMBNAIL_BAR_HEIGHT }}
               onClick={(e) => e.stopPropagation()}
             >
-              {photos.map((photo, index) => {
-                const isActive = index === currentPhotoIndex;
-                return (
-                  <button
-                    key={photo.id}
-                    ref={isActive ? activeThumbnailRef : undefined}
-                    onClick={() => {
-                      const direction =
-                        currentPhotoIndex === null || index === currentPhotoIndex
-                          ? 0
-                          : index > currentPhotoIndex
-                            ? 1
-                            : -1;
-                      openPreview(photo, index, direction);
-                    }}
-                    className={`relative shrink-0 overflow-hidden transition-all duration-200 cursor-pointer ${isActive
-                        ? 'opacity-100'
-                        : 'opacity-60 hover:opacity-90'
-                      }`}
-                    style={{
-                      height: THUMBNAIL_HEIGHT,
-                      aspectRatio: `${photo.width || 1} / ${photo.height || 1}`,
-                    }}
-                  >
-                    <img
-                      src={photo.url}
-                      alt={photo.title}
-                      loading="lazy"
-                      className="w-full h-full object-cover"
-                    />
-                    {isActive && (
-                      <div className="absolute inset-0 bg-white/10" />
-                    )}
-                  </button>
-                );
-              })}
+              {/* 照片少时整体居中，放不下时自动回退为左对齐滚动 */}
+              <div className="mx-auto flex w-max items-center gap-1">
+                {photos.map((photo, index) => {
+                  const isActive = index === currentPhotoIndex;
+                  return (
+                    <button
+                      key={photo.id}
+                      ref={isActive ? activeThumbnailRef : undefined}
+                      onClick={() => {
+                        const direction =
+                          currentPhotoIndex === null || index === currentPhotoIndex
+                            ? 0
+                            : index > currentPhotoIndex
+                              ? 1
+                              : -1;
+                        openPreview(photo, index, direction);
+                      }}
+                      className={`relative shrink-0 overflow-hidden transition-all duration-200 cursor-pointer ${isActive
+                          ? 'opacity-100'
+                          : 'opacity-60 hover:opacity-90'
+                        }`}
+                      style={{
+                        height: THUMBNAIL_HEIGHT,
+                        aspectRatio: `${photo.width || 1} / ${photo.height || 1}`,
+                      }}
+                    >
+                      <img
+                        src={photo.url}
+                        alt={photo.title}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                      {isActive && (
+                        <div className="absolute inset-0 bg-white/10" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </motion.div>
         )}

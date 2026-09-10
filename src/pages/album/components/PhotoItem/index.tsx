@@ -137,7 +137,7 @@ export const PhotoItem = memo(({ photo, index, hoveredId, onHoverStart, onHoverE
 
       {/* 图片：列表用缩略图；缓存命中靠 complete 补状态；外层常态比容器大一圈，缩放采样的边缘始终在裁剪区外，避免 GPU 重采样在边缘渗出白线 */}
       {!imageError && photo.url && (
-        <div className="absolute -inset-1 transition-transform duration-500 ease-out group-hover:scale-105">
+        <div className="absolute -inset-1">
           <img
             ref={imgRef}
             key={photo.url}

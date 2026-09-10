@@ -22,4 +22,8 @@ export interface Photo {
   description: string;
   /** 照片标签 */
   tags: string[];
+  /** 拍摄地点 */
+  location?: string;
+  /** 拍摄设备 */
+  camera?: string;
 }
