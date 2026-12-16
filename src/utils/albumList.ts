@@ -11,11 +11,10 @@ function pickRandomCover(albumList: Album[]): Pick<Album, 'cover' | 'original_co
   return { cover: picked.cover, original_cover: picked.original_cover };
 }
 
-/** 构建前台相册列表：全部、收藏固定在前，其余保持原顺序 */
+/** 构建前台相册列表：「全部」固定在前，其余保持原顺序；「收藏」相册不在前台展示 */
 export function buildPublicAlbumList(albumList: Album[]): Album[] {
-  const featured = albumList.find((album) => album.name === FEATURED_ALBUM_NAME);
   const rest = albumList.filter((album) => album.name !== FEATURED_ALBUM_NAME);
-  const randomCover = pickRandomCover(albumList);
+  const randomCover = pickRandomCover(rest);
 
   const allAlbum: Album = {
     id: 0,
@@ -24,8 +23,8 @@ export function buildPublicAlbumList(albumList: Album[]): Album[] {
     original_cover: randomCover.original_cover,
     create_time: new Date().toISOString(),
     photos: [],
-    photo_count: albumList.reduce((sum, album) => sum + (album.photo_count || 0), 0),
+    photo_count: rest.reduce((sum, album) => sum + (album.photo_count || 0), 0),
   };
 
-  return [allAlbum, ...(featured ? [featured] : []), ...rest];
+  return [allAlbum, ...rest];
 }

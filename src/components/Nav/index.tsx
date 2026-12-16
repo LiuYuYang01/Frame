@@ -14,7 +14,8 @@ export default () => {
 
   const navItems: NavItem[] = useMemo(
     () => [
-      { key: 'album', label: '相册', path: '/' },
+      { key: 'favorites', label: '摄影', path: '/' },
+      { key: 'album', label: '相册', path: '/album' },
       { key: 'footprint', label: '足迹', path: '/footprint' },
     ],
     []

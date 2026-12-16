@@ -12,6 +12,14 @@ import { IoChevronBack, IoChevronForward, IoInformationCircleOutline } from 'rea
 import { Button } from '@heroui/react';
 import NullSvg from '@/assets/svg/null.svg';
 import { formatFileSize } from '@/utils/formatSize';
+import Nav from '@/components/Nav';
+
+interface PhonePageProps {
+  /** 直接指定相册 ID（收藏 tab 复用本页） */
+  albumId?: number;
+  /** album：相册照片页；favorites：收藏 tab 页 */
+  variant?: 'album' | 'favorites';
+}
 
 const THUMBNAIL_HEIGHT = 72;
 const THUMBNAIL_BAR_HEIGHT = 80;
@@ -87,9 +95,11 @@ const PreviewSlide = ({ photo }: { photo: Photo }) => {
   );
 };
 
-export default () => {
+export default ({ albumId: propAlbumId, variant = 'album' }: PhonePageProps = {}) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const isFavorites = variant === 'favorites';
+  const resolvedAlbumId = propAlbumId ?? (id !== undefined ? parseInt(id, 10) : Number.NaN);
   const [album, setAlbum] = useState<Album | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [photosTotal, setPhotosTotal] = useState(0);
@@ -98,7 +108,7 @@ export default () => {
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [showInfo, setShowInfo] = useState(() => rememberShowInfo);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(!Number.isNaN(resolvedAlbumId));
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [slideDirection, setSlideDirection] = useState(0);
   const loadingMoreRef = useRef(false);
@@ -119,7 +129,8 @@ export default () => {
         limit: 100,
       });
       if (response.code === 200 && response.data) {
-        const foundAlbum = buildPublicAlbumList(response.data.result || []).find((a) => a.id === albumId);
+        const rawList = response.data.result || [];
+        const foundAlbum = buildPublicAlbumList(rawList).find((a) => a.id === albumId) ?? rawList.find((a) => a.id === albumId);
         if (foundAlbum) {
           setAlbum(foundAlbum);
         }
@@ -172,27 +183,22 @@ export default () => {
   };
 
   const handleLoadMore = useCallback(() => {
-    if (!id || !hasMore || isLoading || isLoadingMore) return;
-    const albumId = parseInt(id, 10);
-    if (isNaN(albumId)) return;
-    loadPhotos(albumId, photosPage + 1, true);
-  }, [id, hasMore, isLoading, isLoadingMore, photosPage]);
+    if (Number.isNaN(resolvedAlbumId) || !hasMore || isLoading || isLoadingMore) return;
+    loadPhotos(resolvedAlbumId, photosPage + 1, true);
+  }, [resolvedAlbumId, hasMore, isLoading, isLoadingMore, photosPage]);
 
   useEffect(() => {
-    if (id !== undefined) {
-      const albumId = parseInt(id, 10);
-      if (!isNaN(albumId)) {
-        setPhotos([]);
-        setPhotosPage(1);
-        setPhotosTotal(0);
-        getAlbumInfo(albumId);
-        loadPhotos(albumId, 1, false);
-      }
+    if (!Number.isNaN(resolvedAlbumId)) {
+      setPhotos([]);
+      setPhotosPage(1);
+      setPhotosTotal(0);
+      getAlbumInfo(resolvedAlbumId);
+      loadPhotos(resolvedAlbumId, 1, false);
     }
-  }, [id]);
+  }, [resolvedAlbumId]);
 
   const handleBackToAlbums = useCallback(() => {
-    navigate('/');
+    navigate('/album');
   }, [navigate]);
 
   const openPreview = useCallback((photo: Photo, index: number, direction = 0) => {
@@ -381,6 +387,8 @@ export default () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950">
+      {isFavorites && <Nav />}
+
       {isLoading && photos.length === 0 && (
         <div className="fixed inset-0 bg-white/10 hover:bg-white/20 backdrop-blur-md flex items-center justify-center z-50">
           <div className="rounded-2xl p-8 flex flex-col items-center gap-4">
@@ -390,20 +398,22 @@ export default () => {
         </div>
       )}
 
-      <motion.button
-        initial={{ opacity: 0, x: -20 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: -20 }}
-        onClick={handleBackToAlbums}
-        className="fixed top-8 left-8 z-40 flex items-center gap-2 hover:bg-white/20 backdrop-blur-md text-white px-6 py-3 rounded-full transition-all duration-300 border border-white/20 group cursor-pointer"
-      >
-        <svg className="w-5 h-5 transition-transform group-hover:-translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-        </svg>
-        <span className="hidden md:inline font-medium">返回相册列表</span>
-      </motion.button>
+      {!isFavorites && (
+        <motion.button
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -20 }}
+          onClick={handleBackToAlbums}
+          className="fixed top-8 left-8 z-40 flex items-center gap-2 hover:bg-white/20 backdrop-blur-md text-white px-6 py-3 rounded-full transition-all duration-300 border border-white/20 group cursor-pointer"
+        >
+          <svg className="w-5 h-5 transition-transform group-hover:-translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          <span className="hidden md:inline font-medium">返回相册列表</span>
+        </motion.button>
+      )}
 
-      {album && photos.length > 0 && (
+      {!isFavorites && album && photos.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -425,7 +435,13 @@ export default () => {
           </div>
         </div>
       ) : (
-        <VirtualizedPhotoGrid photos={photos} onPhotoClick={handlePhotoClick} onReachEnd={handleLoadMore} hasMore={hasMore} isLoadingMore={isLoadingMore} />
+        <VirtualizedPhotoGrid
+          photos={photos}
+          onPhotoClick={handlePhotoClick}
+          onReachEnd={handleLoadMore}
+          hasMore={hasMore}
+          isLoadingMore={isLoadingMore}
+        />
       )}
 
       <AnimatePresence>

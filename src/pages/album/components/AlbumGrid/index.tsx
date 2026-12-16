@@ -34,7 +34,7 @@ export const AlbumGrid = memo(({ albums, onAlbumClick }: AlbumGridProps) => {
         <p className="text-gray-400 text-lg">共 {albums.length} 个相册</p>
       </motion.div>
 
-      {/* 统一网格：从左到右排列，全部 → 收藏 → 其余，避免首行留白 */}
+      {/* 统一网格：从左到右排列，全部在前，其余相册依次排列，避免首行留白 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {albums.map((album, index) => (
           <div key={album.id ?? `album-${index}`}>
